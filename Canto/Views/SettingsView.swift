@@ -92,6 +92,23 @@ struct SettingsView: View {
                             .foregroundStyle(GameTheme.cream.opacity(0.6))
                     }
                     .listRowBackground(GameTheme.navy.opacity(0.4))
+
+                    Section {
+                        Link("Privacy policy", destination: URL(string: "https://kevn-m.github.io/jyutkeep/privacy/")!)
+                            .font(GameTheme.title(16))
+                            .tint(GameTheme.gold)
+                        Link("Support", destination: URL(string: "https://kevn-m.github.io/jyutkeep/")!)
+                            .font(GameTheme.title(16))
+                            .tint(GameTheme.gold)
+                    } header: {
+                        Text("About")
+                            .font(GameTheme.title(13))
+                            .foregroundStyle(GameTheme.cream.opacity(0.6))
+                    } footer: {
+                        Text("JyutKeep keeps your words, photos and progress on this phone.")
+                            .foregroundStyle(GameTheme.cream.opacity(0.6))
+                    }
+                    .listRowBackground(GameTheme.navy.opacity(0.4))
                 }
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
