@@ -524,6 +524,7 @@
 		38BA730D956ED39BB4524104 /* quicksand.png in Resources */ = {isa = PBXBuildFile; fileRef = 82021A9B19D7D2526C0E5029 /* quicksand.png */; };
 		38D6FDD023A79E3F45522F90 /* hologram.png in Resources */ = {isa = PBXBuildFile; fileRef = 0C7425EBFE11D620F26DB10E /* hologram.png */; };
 		38E99D09FEFD3C9BCD00A5BF /* ice.png in Resources */ = {isa = PBXBuildFile; fileRef = 14B7FFB9E8B9628EF9CEDFDC /* ice.png */; };
+		38EC7A9C86535CAA6F143AF2 /* StoreScreenshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46F15ED66E94BA7B0B2BA7EC /* StoreScreenshots.swift */; };
 		38FEC534AC1D1367C4790C64 /* squirrel.png in Resources */ = {isa = PBXBuildFile; fileRef = 99501FFC47BFBA2B9D02D8B9 /* squirrel.png */; };
 		3919CBB01DC50A599F499A06 /* tambourine.png in Resources */ = {isa = PBXBuildFile; fileRef = 0303A2FC3E955439B67D2494 /* tambourine.png */; };
 		394BCFA74BA6CCC5728B715A /* dagger.png in Resources */ = {isa = PBXBuildFile; fileRef = 29FA84110A61D03D16B148C4 /* dagger.png */; };
@@ -2584,6 +2585,13 @@
 			remoteGlobalIDString = 5F4B68B139B3C527915844D5;
 			remoteInfo = Canto;
 		};
+		57FCCCF241428BF49AFD9FEA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2CB5F1C67D125A8E8D7C0F0D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5F4B68B139B3C527915844D5;
+			remoteInfo = Canto;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
@@ -2871,6 +2879,7 @@
 		1B6CC552C1ECDCE2B9D36DF8 /* goalkeeper.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = goalkeeper.png; sourceTree = "<group>"; };
 		1B6F7768F1DE669D791F72BC /* incubator.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = incubator.png; sourceTree = "<group>"; };
 		1B703CEFF4332F7A3394793B /* plankton.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = plankton.png; sourceTree = "<group>"; };
+		1BC460E292C24050DDF742F0 /* CantoScreenshots.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CantoScreenshots.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		1BE437E002FC1143D7529BC8 /* honeysuckle.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = honeysuckle.png; sourceTree = "<group>"; };
 		1C2CDA0E5BC7EA3E2F533EB6 /* tongue.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = tongue.png; sourceTree = "<group>"; };
 		1C5BFE22C7AB8471E8B0CC52 /* duckweed.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = duckweed.png; sourceTree = "<group>"; };
@@ -3306,6 +3315,7 @@
 		46B847EE16B2AAF5F0A3396A /* stable.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = stable.png; sourceTree = "<group>"; };
 		46DBB022E5ED87A90376077D /* microchip.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = microchip.png; sourceTree = "<group>"; };
 		46EE771757B89302882208C7 /* beret.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = beret.png; sourceTree = "<group>"; };
+		46F15ED66E94BA7B0B2BA7EC /* StoreScreenshots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreScreenshots.swift; sourceTree = "<group>"; };
 		46F9B5F8988C2D24E97B788A /* hairspray.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = hairspray.png; sourceTree = "<group>"; };
 		4716E83A5EC2A7C94ED3B094 /* historian.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = historian.png; sourceTree = "<group>"; };
 		471F7983424309F315F3236D /* shake.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = shake.png; sourceTree = "<group>"; };
@@ -5174,6 +5184,7 @@
 			isa = PBXGroup;
 			children = (
 				5089DDD4BF31B9AE8A30B132 /* Canto.app */,
+				1BC460E292C24050DDF742F0 /* CantoScreenshots.xctest */,
 				4051A0699C7A7C83A5DEA783 /* CantoTests.xctest */,
 			);
 			name = Products;
@@ -5183,6 +5194,7 @@
 			isa = PBXGroup;
 			children = (
 				E5CA436B6FFDCD8074BCFB89 /* Canto */,
+				2B114B73D4E5DF7A2FBD9812 /* CantoScreenshots */,
 				64FCF21D364C5939F6F1CAB4 /* CantoTests */,
 				002942387C8C51519B95A909 /* Products */,
 			);
@@ -5213,6 +5225,14 @@
 				4D29854843ABF4A0961AE43A /* TowerView.swift */,
 			);
 			path = Views;
+			sourceTree = "<group>";
+		};
+		2B114B73D4E5DF7A2FBD9812 /* CantoScreenshots */ = {
+			isa = PBXGroup;
+			children = (
+				46F15ED66E94BA7B0B2BA7EC /* StoreScreenshots.swift */,
+			);
+			path = CantoScreenshots;
 			sourceTree = "<group>";
 		};
 		58917F4EDBDAB47F9B102508 /* SFX */ = {
@@ -7836,6 +7856,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		1924D39E4770F0677CBAABFA /* CantoScreenshots */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 12C41BB18BB76EF35F0FA51E /* Build configuration list for PBXNativeTarget "CantoScreenshots" */;
+			buildPhases = (
+				0F913E0FAEA00D78D962B526 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				129C87C333124A673B560560 /* PBXTargetDependency */,
+			);
+			name = CantoScreenshots;
+			packageProductDependencies = (
+			);
+			productName = CantoScreenshots;
+			productReference = 1BC460E292C24050DDF742F0 /* CantoScreenshots.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		5F4B68B139B3C527915844D5 /* Canto */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 3E087C7CE24BEF50B4C60B9D /* Build configuration list for PBXNativeTarget "Canto" */;
@@ -7884,6 +7922,9 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					1924D39E4770F0677CBAABFA = {
+						TestTargetID = 5F4B68B139B3C527915844D5;
+					};
 					5F4B68B139B3C527915844D5 = {
 						DevelopmentTeam = 56NFU58N9Q;
 						ProvisioningStyle = Automatic;
@@ -7908,6 +7949,7 @@
 			projectRoot = "";
 			targets = (
 				5F4B68B139B3C527915844D5 /* Canto */,
+				1924D39E4770F0677CBAABFA /* CantoScreenshots */,
 				D7F35048F843186746126779 /* CantoTests */,
 			);
 		};
@@ -10447,6 +10489,14 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		0F913E0FAEA00D78D962B526 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				38EC7A9C86535CAA6F143AF2 /* StoreScreenshots.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CF014EB874496F7AAFE52391 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -10529,6 +10579,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		129C87C333124A673B560560 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5F4B68B139B3C527915844D5 /* Canto */;
+			targetProxy = 57FCCCF241428BF49AFD9FEA /* PBXContainerItemProxy */;
+		};
 		15BCFB32103D70D7A33EB88D /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 5F4B68B139B3C527915844D5 /* Canto */;
@@ -10619,6 +10674,24 @@
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
+		};
+		4F140E190C18339AAF8828D3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kevinmok.jyutkeep.screenshots;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Canto;
+			};
+			name = Debug;
 		};
 		5951BB8701D056490DDF06D1 /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -10714,6 +10787,24 @@
 			};
 			name = Debug;
 		};
+		D342A3E285942056E678150D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kevinmok.jyutkeep.screenshots;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Canto;
+			};
+			name = Release;
+		};
 		FF00964B42DA470A32CF9606 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -10735,6 +10826,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		12C41BB18BB76EF35F0FA51E /* Build configuration list for PBXNativeTarget "CantoScreenshots" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4F140E190C18339AAF8828D3 /* Debug */,
+				D342A3E285942056E678150D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		3E087C7CE24BEF50B4C60B9D /* Build configuration list for PBXNativeTarget "Canto" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

@@ -90,6 +90,22 @@ targets:
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Canto.app/Canto"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
+  # App Store screenshot capture (scripts/store_screenshots.sh). Its own
+  # scheme so the normal test run never drives the UI.
+  CantoScreenshots:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: CantoScreenshots
+    dependencies:
+      - target: Canto
+    settings:
+      base:
+        SWIFT_VERSION: 5.0
+        PRODUCT_BUNDLE_IDENTIFIER: com.kevinmok.jyutkeep.screenshots
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Canto
+
 schemes:
   Canto:
     build:
@@ -102,3 +118,15 @@ schemes:
       config: Debug
       targets:
         - CantoTests
+
+  CantoScreenshots:
+    build:
+      targets:
+        Canto: all
+        CantoScreenshots: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - CantoScreenshots
