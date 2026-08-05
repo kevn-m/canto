@@ -8,7 +8,9 @@
 #
 # One-time setup (not scriptable — needs your Apple login):
 #   1. App Store Connect > Users and Access > Integrations > App Store Connect
-#      API > generate a key. Save the .p8 as
+#      API > generate a key with the ADMIN role — cloud signing in the export
+#      step rejects Developer/App Manager keys ("Cloud signing permission
+#      error"). Save the .p8 as
 #      ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8, note Key ID + Issuer ID.
 #   2. App Store Connect > Apps > + > New App, bound to com.kevinmok.jyutkeep.
 #   3. Create scripts/testflight.env (gitignored) with:
@@ -48,9 +50,14 @@ fi
 
 echo "==> Exporting IPA"
 rm -rf "$EXPORT_DIR"
+# Headless xcodebuild has no Apple ID session ("No Accounts"), so the export
+# authenticates with the ASC API key to create the distribution profile.
 xcodebuild -exportArchive -archivePath "$ARCHIVE" \
   -exportPath "$EXPORT_DIR" \
   -exportOptionsPlist scripts/ExportOptions.plist \
+  -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey_${KEY_ID}.p8" \
+  -authenticationKeyID "$KEY_ID" \
+  -authenticationKeyIssuerID "$ISSUER_ID" \
   -allowProvisioningUpdates
 
 IPA="$(ls "$EXPORT_DIR"/*.ipa 2>/dev/null | head -1 || true)"
