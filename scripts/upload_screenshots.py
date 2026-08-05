@@ -60,7 +60,10 @@ def token():
 
 def call(method, url, body=None, headers=None, raw=False):
     req = urllib.request.Request(url, method=method)
-    req.add_header("Authorization", f"Bearer {TOKEN}")
+    # Upload operations are presigned (auth in the query string); S3 400s a
+    # request that also carries an Authorization header.
+    if not raw:
+        req.add_header("Authorization", f"Bearer {TOKEN}")
     for k, v in (headers or {}).items():
         req.add_header(k, v)
     data = None
