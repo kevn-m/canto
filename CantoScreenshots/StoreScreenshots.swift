@@ -12,6 +12,7 @@ final class StoreScreenshots: XCTestCase {
 
     func test_captureStoreScreenshots() throws {
         let app = XCUIApplication()
+        app.launchArguments += ["--screenshot-seed"]
         app.launch()
 
         // Fresh install shows the onboarding cover; capture the welcome page
