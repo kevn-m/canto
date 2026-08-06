@@ -1,0 +1,14 @@
+{
+  "name": "jyutkeep-translate",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-07-16",
+  "compatibility_flags": ["nodejs_compat"],
+  // Apple root certs imported as raw bytes for the JWS verifier.
+  "rules": [{ "type": "Data", "globs": ["**/*.cer"], "fallthrough": true }],
+  "vars": {
+    "BUNDLE_ID": "com.kevinmok.jyutkeep",
+    "PRODUCT_ID": "com.kevinmok.jyutkeep.pick.monthly",
+    "APP_APPLE_ID": "6792898946"
+  }
+  // secret (never in this file): TRANSLATE_API_KEY via `wrangler secret put`
+}
