@@ -45,6 +45,7 @@ struct PickSectionView: View {
     var onRetry: () -> Void = {}
 
     @State private var showingEditor = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
@@ -54,7 +55,7 @@ struct PickSectionView: View {
             case .checkingAccess:
                 statusCard("Checking Pick access…", spinning: true)
             case .checking:
-                statusCard("Checking Pick…", spinning: true)
+                checkingSkeleton
             case .available(let pick):
                 availableContent(pick)
             case .upsell(let offer):
@@ -180,8 +181,45 @@ struct PickSectionView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .cardFrame(gilded: true)
+        .goldPulse(on: customKept)
         .contentShape(Rectangle())
         .onTapGesture { onSpeakCharacters(pick.characters) }
+    }
+
+    // A fixed-height skeleton standing in for the Pick card while the request
+    // is in flight, with a gold highlight sweeping across it once per cycle.
+    // Reduce Motion drops the sweep for the same static ProgressView the
+    // checkingAccess card already uses.
+    private var checkingSkeleton: some View {
+        ZStack {
+            VStack(alignment: .leading, spacing: 10) {
+                skeletonBar(width: 60, height: 14)
+                skeletonBar(width: 140, height: 30)
+                skeletonBar(width: 110, height: 14)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if reduceMotion {
+                ProgressView()
+                    .tint(GameTheme.gold)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 16)
+        .frame(height: 96)
+        .cardFrame(gilded: true)
+        .overlay {
+            if !reduceMotion {
+                CheckingShimmer()
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
+            }
+        }
+        .accessibilityLabel("Checking Pick…")
+    }
+
+    private func skeletonBar(width: CGFloat, height: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: 4)
+            .fill(GameTheme.navy.opacity(0.12))
+            .frame(width: width, height: height)
     }
 
     private func statusCard(_ message: String, spinning: Bool) -> some View {
@@ -289,5 +327,28 @@ struct PickSectionView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .cardFrame(gilded: true)
+    }
+}
+
+// A gold band sweeping left to right across the checking skeleton, once per
+// cycle, repeating for as long as the request is in flight.
+private struct CheckingShimmer: View {
+    @State private var swept = false
+
+    var body: some View {
+        GeometryReader { geo in
+            LinearGradient(
+                colors: [.clear, GameTheme.gold.opacity(0.35), .clear],
+                startPoint: .leading, endPoint: .trailing
+            )
+            .frame(width: geo.size.width * 0.5)
+            .offset(x: swept ? geo.size.width : -geo.size.width * 0.5)
+            .onAppear {
+                withAnimation(.linear(duration: 1.1).repeatForever(autoreverses: false)) {
+                    swept = true
+                }
+            }
+        }
+        .allowsHitTesting(false)
     }
 }

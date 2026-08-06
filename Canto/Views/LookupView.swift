@@ -357,6 +357,9 @@ struct LookupView: View {
 
     // Keeping a different row overwrites the chosen sense — last Keep wins, deliberately.
     private func keep(_ sense: Sense) {
+        // A double-fired tap before the row re-renders as Added must not
+        // re-write the log and double the coin.
+        guard sense.id != keptSenseId else { return }
         guard let lastLookupId else {
             NSLog("keep: no lookup row to attach to; keep dropped for %@", sense.traditional)
             return
@@ -365,16 +368,19 @@ struct LookupView: View {
         // must not leave a green tick over a card that never reached the deck.
         if logStore.setChosenSense(lookupId: lastLookupId, sense: sense) {
             keptSenseId = sense.id
+            SFXPlayer.shared.play(.coin)
         }
     }
 
     private func keepCustom(_ jyutping: String) {
+        guard !customPickKept else { return }
         guard let lastLookupId, case .available(let pick) = pickPresentation else {
             NSLog("keepCustom: no lookup row to attach to; keep dropped")
             return
         }
         if logStore.setChosenCustom(lookupId: lastLookupId, traditional: pick.characters, jyutping: jyutping) {
             customPickKept = true
+            SFXPlayer.shared.play(.coin)
         }
     }
 }
@@ -409,6 +415,10 @@ struct LookupContentView: View {
     var onRetry: () -> Void = {}
     var onShowMore: () -> Void = {}
     var onClear: () -> Void = {}
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var micScale: CGFloat = 1.0
+    @State private var micDipGeneration = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -475,10 +485,32 @@ struct LookupContentView: View {
                 Image(systemName: "mic.fill")
                     .font(.system(size: 24))
                     .foregroundStyle(isListening ? GameTheme.red : GameTheme.gold)
-                    .symbolEffect(.pulse, isActive: isListening)
+                    .symbolEffect(.pulse, isActive: isListening && !reduceMotion)
+                    .scaleEffect(micScale)
                     .frame(width: 44, height: 44)
+                    .background {
+                        if !reduceMotion {
+                            ListeningRings(isListening: isListening)
+                        }
+                    }
             }
             .accessibilityLabel(isListening ? "Stop listening" : "Start listening")
+            // Dip-then-settle needs two transactions or SwiftUI coalesces the
+            // writes into no visible change — same split as CardCeremonyView's
+            // frameFlash (BattleView.swift). The generation counter stops a
+            // rapid re-tap's stale settle from snapping over a fresh dip
+            // (BattleView's heroAttackGeneration pattern).
+            .onChange(of: isListening) { _, listening in
+                guard listening, !reduceMotion else { return }
+                micDipGeneration += 1
+                let gen = micDipGeneration
+                withAnimation(.linear(duration: 0.08)) { micScale = 0.94 }
+                Task {
+                    try? await Task.sleep(for: .seconds(0.1))
+                    guard gen == micDipGeneration else { return }
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.5)) { micScale = 1.0 }
+                }
+            }
         }
         .padding(.horizontal)
         // Top state clears the InnBackground lanterns (hung at 15% of screen
@@ -526,10 +558,49 @@ struct LookupContentView: View {
     private var isIdle: Bool { result == nil && isHidden }
 }
 
+// Two faint rings that expand outward once when listening starts, behind the
+// mic button. Starts expanded (invisible) so nothing shows at rest; the reset
+// and the animated expansion sit in separate transactions or SwiftUI
+// coalesces them into no visible change — same split as CardCeremonyView's
+// frameFlash (BattleView.swift).
+private struct ListeningRings: View {
+    let isListening: Bool
+    @State private var expanded = true
+    @State private var generation = 0
+
+    var body: some View {
+        ZStack {
+            ring(color: GameTheme.gold)
+            ring(color: GameTheme.red)
+        }
+        .allowsHitTesting(false)
+        .onChange(of: isListening) { _, listening in
+            guard listening else { return }
+            generation += 1
+            let gen = generation
+            expanded = false
+            Task {
+                try? await Task.sleep(for: .seconds(0.02))
+                guard gen == generation else { return }
+                withAnimation(.easeOut(duration: 0.6)) { expanded = true }
+            }
+        }
+    }
+
+    private func ring(color: Color) -> some View {
+        Circle()
+            .strokeBorder(color.opacity(0.5), lineWidth: 2)
+            .frame(width: 44, height: 44)
+            .scaleEffect(expanded ? 1.8 : 1.0)
+            .opacity(expanded ? 0 : 0.6)
+    }
+}
+
 // The pal asleep by the hearth while the inn is quiet: slow breathing, sleep
 // bubbles bobbing with the breath. Decoration only — never intercepts touches.
 private struct SleepingPalView: View {
     @State private var breathing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if let sprite = SpriteArt.image(named: "pal-dragonling-sleep") {
@@ -543,6 +614,7 @@ private struct SleepingPalView: View {
                     bubble(size: 9, x: 10, y: 8)
                 }
                 .onAppear {
+                    guard !reduceMotion else { return }
                     withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) {
                         breathing = true
                     }
@@ -602,6 +674,7 @@ struct LookupResultsColumn: View {
                 onManage: onManage,
                 onRetry: onRetry
             )
+            .modifier(PickArrivalAnimator(isAvailable: isPickAvailable))
             if let result {
                 if result.senses.isEmpty {
                     // The Pick/upsell/failure card above stays visible; this
@@ -637,5 +710,49 @@ struct LookupResultsColumn: View {
             Color.clear.frame(height: 24)
         }
         .padding(.top, 6)
+    }
+
+    private var isPickAvailable: Bool {
+        if case .available = presentation { return true }
+        return false
+    }
+}
+
+// Drives the Pick card's arrival: a 12pt rise while fading in, only for the
+// moment `presentation` becomes `.available` — every other state swap is
+// left alone so it doesn't compete for attention. Same init-then-onAppear
+// settle idiom as CardCeremonyView (BattleView.swift): the card starts in
+// its arrived state, and only the transition into `.available` re-triggers it.
+private struct PickArrivalAnimator: ViewModifier {
+    let isAvailable: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var arrived = true
+    @State private var generation = 0
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: isAvailable && !reduceMotion && !arrived ? 12 : 0)
+            .opacity(isAvailable && !arrived ? 0 : 1)
+            // Reset and animate in separate transactions or SwiftUI coalesces
+            // arrived true→false→true into no visible change — same split as
+            // CardCeremonyView's frameFlash (BattleView.swift). The generation
+            // counter stops a superseded arrival's sleep from stomping the
+            // next Pick's entrance on a quick resubmit/Retry.
+            .onChange(of: isAvailable) { _, available in
+                generation += 1
+                guard available else {
+                    arrived = true
+                    return
+                }
+                let gen = generation
+                arrived = false
+                Task {
+                    try? await Task.sleep(for: .seconds(0.02))
+                    guard gen == generation else { return }
+                    withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.35, dampingFraction: 0.82)) {
+                        arrived = true
+                    }
+                }
+            }
     }
 }

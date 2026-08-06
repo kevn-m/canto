@@ -145,17 +145,14 @@ private struct PlankWall: View {
 }
 
 // A wall lantern: an amber glass box on a short chain, throwing a soft warm
-// pool that breathes.
+// pool that breathes. Reduce Motion holds the glow at its breathing loop's
+// midpoint instead of animating it.
 private struct HangingLantern: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         ZStack {
-            Circle()
-                .fill(GameTheme.gold.opacity(0.20))
-                .frame(width: 155, height: 155)
-                .blur(radius: 42)
-                .phaseAnimator([1.0, 0.85]) { view, glow in
-                    view.opacity(glow)
-                } animation: { _ in .easeInOut(duration: 1.4) }
+            glow
             VStack(spacing: 0) {
                 Rectangle()
                     .fill(GameTheme.lavender.opacity(0.5))
@@ -180,31 +177,59 @@ private struct HangingLantern: View {
             RoundedRectangle(cornerRadius: 1).fill(GameTheme.brown).frame(width: 9, height: 3)
         }
     }
+
+    @ViewBuilder
+    private var glow: some View {
+        let base = Circle()
+            .fill(GameTheme.gold.opacity(0.20))
+            .frame(width: 155, height: 155)
+            .blur(radius: 42)
+        if reduceMotion {
+            base.opacity(0.925)
+        } else {
+            base.phaseAnimator([1.0, 0.85]) { view, glow in
+                view.opacity(glow)
+            } animation: { _ in .easeInOut(duration: 1.4) }
+        }
+    }
 }
 
 // The fire we rest beside: a warm pool of light rising from the floor with a
-// low flame at its centre.
+// low flame at its centre. Reduce Motion holds the glow at its breathing
+// loop's midpoint and stills the flame flicker.
 private struct Hearth: View {
     let size: CGSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
-            Ellipse()
-                .fill(GameTheme.gold.opacity(0.32))
-                .frame(width: size.width * 1.2, height: size.height * 0.62)
-                .blur(radius: 70)
-                .position(x: size.width / 2, y: size.height * 1.02)
-                .phaseAnimator([1.0, 0.88]) { view, glow in
-                    view.opacity(glow)
-                } animation: { _ in .easeInOut(duration: 1.1) }
+            glow
             HearthFire()
                 .position(x: size.width / 2, y: size.height * 0.97)
         }
         .allowsHitTesting(false)
     }
+
+    @ViewBuilder
+    private var glow: some View {
+        let base = Ellipse()
+            .fill(GameTheme.gold.opacity(0.32))
+            .frame(width: size.width * 1.2, height: size.height * 0.62)
+            .blur(radius: 70)
+            .position(x: size.width / 2, y: size.height * 1.02)
+        if reduceMotion {
+            base.opacity(0.94)
+        } else {
+            base.phaseAnimator([1.0, 0.88]) { view, glow in
+                view.opacity(glow)
+            } animation: { _ in .easeInOut(duration: 1.1) }
+        }
+    }
 }
 
 private struct HearthFire: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         ZStack(alignment: .bottom) {
             RoundedRectangle(cornerRadius: 3)
@@ -219,14 +244,19 @@ private struct HearthFire: View {
         }
     }
 
+    @ViewBuilder
     private func flame(width: CGFloat, height: CGFloat) -> some View {
-        ZStack {
+        let base = ZStack {
             Ellipse().fill(GameTheme.gold).frame(width: width, height: height)
             Ellipse().fill(GameTheme.yellow).frame(width: width * 0.5, height: height * 0.55).offset(y: height * 0.15)
         }
-        .phaseAnimator([1.0, 1.15, 0.9]) { view, s in
-            view.scaleEffect(x: 2 - s, y: s, anchor: .bottom)
-        } animation: { _ in .easeInOut(duration: 0.35) }
+        if reduceMotion {
+            base
+        } else {
+            base.phaseAnimator([1.0, 1.15, 0.9]) { view, s in
+                view.scaleEffect(x: 2 - s, y: s, anchor: .bottom)
+            } animation: { _ in .easeInOut(duration: 0.35) }
+        }
     }
 }
 
@@ -512,6 +542,45 @@ extension View {
         tier: Color? = nil, tierLineWidth: CGFloat = 4
     ) -> some View {
         modifier(CardFrame(face: face, cornerRadius: cornerRadius, selected: selected, gilded: gilded, tier: tier, tierLineWidth: tierLineWidth))
+    }
+
+    func goldPulse(on trigger: Bool, cornerRadius: CGFloat = 18) -> some View {
+        modifier(GoldPulse(trigger: trigger, cornerRadius: cornerRadius))
+    }
+}
+
+// A one-shot gold border flash for a card the player just kept: snap on,
+// fade out (CardCeremonyView's frameFlash timing, BattleView.swift). The
+// generation counter keeps a rapid re-trigger's stale fade from stomping a
+// fresh flash (BattleView's heroAttackGeneration pattern). Reduce Motion
+// skips it — the caller's state change is the feedback.
+struct GoldPulse: ViewModifier {
+    let trigger: Bool
+    var cornerRadius: CGFloat = 18
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var flashing = false
+    @State private var generation = 0
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .strokeBorder(GameTheme.gold, lineWidth: 4)
+                    .opacity(flashing ? 1 : 0)
+                    .allowsHitTesting(false)
+            )
+            .onChange(of: trigger) { _, on in
+                guard on, !reduceMotion else { return }
+                generation += 1
+                let gen = generation
+                withAnimation(.linear(duration: 0.06)) { flashing = true }
+                Task {
+                    try? await Task.sleep(for: .seconds(0.12))
+                    guard gen == generation else { return }
+                    withAnimation(.easeOut(duration: 0.35)) { flashing = false }
+                }
+            }
     }
 }
 
