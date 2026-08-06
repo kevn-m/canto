@@ -14,6 +14,7 @@ struct AppShellView: View {
     @AppStorage("hasOnboarded") private var hasOnboarded = false
     @State private var showOnboarding = false
     @State private var speaker = CantoneseSpeaker()
+    @State private var premiumStore = PremiumStore.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -54,6 +55,8 @@ struct AppShellView: View {
         // over the artwork. (iOS 26's glass bar ignores UITabBarAppearance
         // backgroundColor, so dark chrome is the lever, not appearance.)
         .preferredColorScheme(.dark)
+        .environment(premiumStore)
+        .task { await premiumStore.prepare() }
         .onAppear {
             // Checked before routeLaunchIntent consumes the flag: an Action
             // Button launch goes straight to the mic and the sheet waits for

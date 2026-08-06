@@ -1,7 +1,10 @@
+import StoreKit
 import SwiftUI
 
 struct SettingsView: View {
+    @Environment(PremiumStore.self) private var premiumStore
     @ObservedObject private var gameStore = GameStore.shared
+    @State private var showManageSubscriptions = false
     @AppStorage("hasOnboarded") private var hasOnboarded = false
     @State private var showResetDialog = false
     @State private var familyRewardsEnabled = false
@@ -9,6 +12,23 @@ struct SettingsView: View {
     @State private var showImporter = false
     @State private var pendingSnapshot: GameSnapshot.Payload?
     @State private var importMessage: String?
+
+    private var premiumAccessLabel: String {
+        switch premiumStore.accessState {
+        case .loading: "Checking…"
+        case .entitled: "Active"
+        case .notSubscribed: "Not subscribed"
+        case .needsAttention: "Needs attention"
+        }
+    }
+
+    // Manage only makes sense with a subscription to manage (or rescue).
+    private var showsManageSubscription: Bool {
+        switch premiumStore.accessState {
+        case .entitled, .needsAttention: true
+        case .loading, .notSubscribed: false
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -20,6 +40,30 @@ struct SettingsView: View {
                 TavernSignHeader(title: "Settings")
                     .padding(.bottom, 4)
                 List {
+                    Section {
+                        HStack {
+                            Text("Pick access")
+                            Spacer()
+                            Text(premiumAccessLabel)
+                                .foregroundStyle(GameTheme.cream.opacity(0.6))
+                        }
+                        Button("Restore purchases") {
+                            Task { await premiumStore.restore() }
+                        }
+                        .disabled(premiumStore.isWorking)
+                        if showsManageSubscription {
+                            Button("Manage subscription") { showManageSubscriptions = true }
+                        }
+                    } header: {
+                        Text("JyutKeep Plus")
+                            .font(GameTheme.title(13))
+                            .foregroundStyle(GameTheme.cream.opacity(0.6))
+                    } footer: {
+                        Text("The subscription that turns on the Pick — the most natural everyday translation, found online.")
+                            .foregroundStyle(GameTheme.cream.opacity(0.6))
+                    }
+                    .listRowBackground(GameTheme.navy.opacity(0.4))
+
                     Section {
                         Toggle("Family rewards", isOn: $familyRewardsEnabled)
                             .tint(GameTheme.gold)
@@ -115,6 +159,7 @@ struct SettingsView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .manageSubscriptionsSheet(isPresented: $showManageSubscriptions)
         .onAppear {
             familyRewardsEnabled = gameStore.familyRewardsEnabled()
             exportURL = writeSnapshot()

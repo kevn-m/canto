@@ -1,0 +1,56 @@
+{
+  "identifier" : "C4A70000-0000-4000-8000-000000000001",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+
+  ],
+  "settings" : {
+
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "22251478",
+      "localizations" : [
+
+      ],
+      "name" : "JyutKeep Plus",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "2.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6792899834",
+          "introductoryOffer" : {
+            "internalID" : "C4A70000-0000-4000-8000-000000000002",
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P1W"
+          },
+          "localizations" : [
+            {
+              "description" : "Provides premium translations",
+              "displayName" : "JyutKeep Plus",
+              "locale" : "en_AU"
+            }
+          ],
+          "productID" : "com.kevinmok.jyutkeep.pick.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "JyutKeep Plus Monthly",
+          "subscriptionGroupID" : "22251478",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

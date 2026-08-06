@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 import UIKit
 
@@ -22,7 +23,9 @@ struct LookupView: View {
     @State private var pickTask: Task<Void, Never>?
     @State private var browsing = false
     @State private var browsedSenses: [Sense] = []
+    @State private var showManageSubscriptions = false
 
+    @Environment(PremiumStore.self) private var premiumStore
     private let store = DictionaryStore.shared
     private let logStore = LogStore.shared
     private let photos = CardPhotos()
@@ -56,10 +59,15 @@ struct LookupView: View {
                 }
             },
             onKeepCustom: keepCustom,
+            onStartTrial: { Task { await premiumStore.purchase() } },
+            onSubscribe: { Task { await premiumStore.purchase() } },
+            onRestore: { Task { await premiumStore.restore() } },
+            onManage: { showManageSubscriptions = true },
             onRetry: retryPick,
             onShowMore: showMore,
             onClear: clearLookup
         )
+        .manageSubscriptionsSheet(isPresented: $showManageSubscriptions)
         .alert("Cantonese voice not installed", isPresented: $showVoiceUnavailableAlert) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -82,6 +90,18 @@ struct LookupView: View {
         }
         .onChange(of: query) { _, _ in
             inlineError = nil
+        }
+        // Purchase/restore resolving mid-lookup must update the card without
+        // a resubmit: re-derive the Pick state for the query on screen. Never
+        // clobbers an arrived Pick or an in-flight request.
+        .onChange(of: premiumStore.accessState) { _, _ in
+            guard let lastLoggedQuery else { return }
+            switch pickPresentation {
+            case .available, .checking, .hidden:
+                return
+            default:
+                requestPick(for: lastLoggedQuery)
+            }
         }
         .onChange(of: speechListener.heardText) { _, newValue in
             if speechListener.isListening {
@@ -231,22 +251,68 @@ struct LookupView: View {
         requestPick(for: lastLoggedQuery)
     }
 
-    // Keyless builds hide the Pick layer entirely for now; the premium
-    // access mapping (upsell/attention states) arrives with PremiumStore in
-    // the plan's slice 4.
+    // Debug key goes straight to Google; everyone else maps their premium
+    // access to a card first and only an entitled JWS makes a request.
     private func requestPick(for trimmed: String) {
         pickTask?.cancel()
-        guard translator.isEnabled else {
-            pickPresentation = .hidden
+        if translator.usesLocalKey {
+            pickPresentation = .checking
+            startPickRequest(for: trimmed, transactionJWS: nil)
             return
         }
-        pickPresentation = .checking
+        switch premiumStore.accessState {
+        case .loading:
+            pickPresentation = .checkingAccess
+        case .notSubscribed:
+            // A missing offer means StoreKit display data never loaded —
+            // show recovery, never a card with a made-up price.
+            if let offer = premiumStore.offer {
+                pickPresentation = .upsell(offer)
+            } else {
+                pickPresentation = .subscriptionNeedsAttention
+            }
+        case .needsAttention:
+            pickPresentation = .subscriptionNeedsAttention
+        case .entitled:
+            guard let jws = premiumStore.transactionJWS, !jws.isEmpty else {
+                premiumStore.markNeedsAttention()
+                pickPresentation = .subscriptionNeedsAttention
+                return
+            }
+            pickPresentation = .checking
+            startPickRequest(for: trimmed, transactionJWS: jws)
+        }
+    }
+
+    private func startPickRequest(for trimmed: String, transactionJWS: String?) {
         pickTask = Task {
-            let characters = await translator.translate(trimmed)
+            let outcome = await translator.translate(trimmed, transactionJWS: transactionJWS)
             // A slow answer for the previous word must not pin onto the current
             // one: cancellation catches it, the query check is the belt-and-braces.
             let isCurrent = await MainActor.run { trimmed == lastLoggedQuery }
             guard !Task.isCancelled, isCurrent else { return }
+            let characters: String?
+            switch outcome {
+            case .success(let text):
+                characters = text
+            case .entitlementRejected:
+                await MainActor.run {
+                    guard !Task.isCancelled, trimmed == lastLoggedQuery else { return }
+                    // The proxy is the entitlement authority: a 401/403 means
+                    // the stored JWS is no longer good, so drop it first.
+                    premiumStore.markNeedsAttention()
+                    pickPresentation = .subscriptionNeedsAttention
+                }
+                return
+            case .quotaExceeded:
+                await MainActor.run {
+                    guard !Task.isCancelled, trimmed == lastLoggedQuery else { return }
+                    pickPresentation = .unavailableToday
+                }
+                return
+            case .unavailable:
+                characters = nil
+            }
             guard let characters else {
                 await MainActor.run {
                     guard !Task.isCancelled, trimmed == lastLoggedQuery else { return }

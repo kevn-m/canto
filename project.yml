@@ -80,6 +80,10 @@ targets:
     platform: iOS
     sources:
       - path: CantoTests
+      # SKTestSession loads the same local StoreKit configuration the run
+      # scheme uses, so PremiumStoreTests exercise real StoreKit state.
+      - path: Canto/Resources/Canto.storekit
+        buildPhase: resources
     dependencies:
       - target: Canto
     settings:
@@ -114,6 +118,7 @@ schemes:
         CantoTests: [test]
     run:
       config: Debug
+      storeKitConfiguration: Canto/Resources/Canto.storekit
     test:
       config: Debug
       targets:
