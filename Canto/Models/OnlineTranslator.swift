@@ -17,9 +17,9 @@ enum OnlineTranslationResult: Equatable {
 /// lookup strings out of the shipped binary (ADR 0019); the build phase in
 /// project.yml enforces the same rule on the bundle itself.
 struct OnlineTranslator {
-    // Placeholder until the proxy passes its runtime gate (proxy/README.md);
-    // .invalid guarantees a resolve failure -> .unavailable, never a stray host.
-    static let proxyURL = URL(string: "https://replace-after-runtime-gate.invalid/translate")!
+    // Deployed 2026-08-06 (proxy/README.md); the sandbox purchase in the
+    // next TestFlight build is the runtime gate's final proof.
+    static let proxyURL = URL(string: "https://jyutkeep-translate.south-kay.workers.dev/translate")!
 
     private let apiKey: String?
     private let session: URLSession
