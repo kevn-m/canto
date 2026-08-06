@@ -32,7 +32,8 @@ the URL goes into the app). Gate progress:
   library's OCSP call (jsrsasign) fails in Workers (every real JWS returned
   status=2). Offline mode keeps the full pinned-root signature chain; it
   skips per-request revocation of Apple's chain — accepted risk.
-- [ ] Google quota capped at 20,000 chars/day with evidence
+- [x] Google quota capped at 20,000 chars/day 2026-08-06 (evidence:
+  `claude-docs/canto/active/premium-pick-lookup-redesign/references/google-quota-cap-20000-2026-08-06.png`)
 
 ## Commands
 
