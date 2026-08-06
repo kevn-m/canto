@@ -227,6 +227,13 @@ struct PickSectionView: View {
                     .font(GameTheme.title(14))
                     .foregroundStyle(GameTheme.navy.opacity(0.6))
             }
+            // App Review requires both links on any auto-renew paywall.
+            HStack(spacing: 12) {
+                Link("Terms of Use", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
+                Link("Privacy Policy", destination: URL(string: "https://kevn-m.github.io/jyutkeep/privacy/")!)
+            }
+            .font(.system(size: 11, weight: .medium, design: .rounded))
+            .foregroundStyle(GameTheme.navy.opacity(0.5))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)

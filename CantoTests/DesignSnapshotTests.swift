@@ -699,6 +699,7 @@ final class DesignSnapshotTests: XCTestCase {
         // as a "no entry" placeholder. The bare view is what's under design.
         snapshot("settings") {
             SettingsView()
+                .environment(PremiumStore())
         }
     }
 
