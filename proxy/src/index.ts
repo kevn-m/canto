@@ -2,14 +2,25 @@
 // Verifies an Apple subscription JWS with Apple's own library, then forwards
 // one word to Google Translate. Stores nothing, logs status classes only.
 import { Buffer } from "node:buffer";
-import {
-  Environment,
-  SignedDataVerifier,
-  VerificationException,
-} from "@apple/app-store-server-library";
 // Raw DER bytes via the wrangler "Data" rule.
 import rootG2 from "../certs/AppleRootCA-G2.cer";
 import rootG3 from "../certs/AppleRootCA-G3.cer";
+
+// Apple's library (via jsrsasign) generates random values at module load,
+// which Workers forbids in global scope — so it loads lazily inside the
+// first request and is cached for the isolate's lifetime.
+let appleLib: typeof import("@apple/app-store-server-library") | undefined;
+async function apple() {
+  return (appleLib ??= await import("@apple/app-store-server-library"));
+}
+
+// Verification failures surface as this class so handleRequest can map them
+// to 401 without holding Apple's lazily-loaded VerificationException type.
+export class TransactionVerificationError extends Error {
+  constructor(readonly status: number | string = "unknown") {
+    super("transaction verification failed");
+  }
+}
 
 export interface Env {
   TRANSLATE_API_KEY: string;
@@ -110,7 +121,7 @@ async function verifyEntitlement(
   try {
     decoded = await deps.verifyTransaction(env, jws);
   } catch (error) {
-    if (error instanceof VerificationException) {
+    if (error instanceof TransactionVerificationError) {
       console.log(`translate_proxy_verify_failed status=${error.status}`);
       throw new HttpError(401, "invalid_transaction");
     }
@@ -136,6 +147,7 @@ async function verifyWithApple(
   env: Env,
   jws: string,
 ): Promise<DecodedEntitlement> {
+  const { Environment, SignedDataVerifier, VerificationException } = await apple();
   const certs = [Buffer.from(rootG2), Buffer.from(rootG3)];
   const production = new SignedDataVerifier(
     certs,
@@ -148,13 +160,20 @@ async function verifyWithApple(
     return await production.verifyAndDecodeTransaction(jws);
   } catch (error) {
     if (!(error instanceof VerificationException)) throw error;
-    const sandbox = new SignedDataVerifier(
-      certs,
-      true,
-      Environment.SANDBOX,
-      env.BUNDLE_ID,
-    );
-    return await sandbox.verifyAndDecodeTransaction(jws);
+    try {
+      const sandbox = new SignedDataVerifier(
+        certs,
+        true,
+        Environment.SANDBOX,
+        env.BUNDLE_ID,
+      );
+      return await sandbox.verifyAndDecodeTransaction(jws);
+    } catch (sandboxError) {
+      if (sandboxError instanceof VerificationException) {
+        throw new TransactionVerificationError(sandboxError.status);
+      }
+      throw sandboxError;
+    }
   }
 }
 

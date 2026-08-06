@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { VerificationException } from "@apple/app-store-server-library";
 import {
   callGoogle,
   handleRequest,
+  TransactionVerificationError,
   type DecodedEntitlement,
   type Deps,
   type Env,
@@ -105,7 +105,7 @@ describe("entitlement", () => {
       env,
       deps({
         verifyTransaction: async () => {
-          throw new VerificationException(1);
+          throw new TransactionVerificationError(1);
         },
       }),
     );

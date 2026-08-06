@@ -13,14 +13,21 @@ The full request/response contract lives in the tech plan
 
 ## Runtime gate status
 
-**NOT PASSED YET.** Local tests and the dry-run bundle pass (2026-08-06), but
-the Worker is only accepted once a deployed instance verifies a **real
-sandbox purchase JWS** end-to-end (tech plan "Runtime gate and kill
-criteria"). If that gate fails, fall back to Cloud Run per the plan — do not
-hand-roll verification to rescue Workers.
+**DEPLOYED 2026-08-06; sandbox-JWS proof still pending.** Live at
+`https://jyutkeep-translate.south-kay.workers.dev` (account
+south.kay@gmail.com — confirm this is the right Cloudflare account before
+the URL goes into the app). Gate progress:
 
-Deployed URL: _record here after the gate passes, then paste into
-`OnlineTranslator.proxyURL`._
+- [x] Local tests (25) + typecheck + bundle
+- [x] `wrangler deploy` with `nodejs_compat` — needed one fix: Apple's
+  library (via jsrsasign) makes random values at module load, which Workers
+  forbids in global scope, so `src/index.ts` imports it lazily inside the
+  first request
+- [x] Live contract smoke: GET/bad JSON/overlong → 400, tampered JWS → 401
+  (Apple's verifier ran in Workers — the Cloud Run fallback is not needed)
+- [ ] Real sandbox purchase JWS verifies and `eat → 食` returns (needs a
+  device purchase; then paste the URL into `OnlineTranslator.proxyURL`)
+- [ ] Google quota capped at 20,000 chars/day with evidence
 
 ## Commands
 
