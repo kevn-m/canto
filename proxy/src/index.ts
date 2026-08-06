@@ -149,9 +149,14 @@ async function verifyWithApple(
 ): Promise<DecodedEntitlement> {
   const { Environment, SignedDataVerifier, VerificationException } = await apple();
   const certs = [Buffer.from(rootG2), Buffer.from(rootG3)];
+  // Online checks are OFF: the library's OCSP revocation call (jsrsasign)
+  // dies in the Workers runtime and every real JWS came back status=2
+  // (RETRYABLE_VERIFICATION_FAILURE, found live 2026-08-06). Offline mode
+  // still verifies the full signature chain against the pinned Apple roots;
+  // it skips per-request revocation and dates the check from signedDate.
   const production = new SignedDataVerifier(
     certs,
-    true,
+    false,
     Environment.PRODUCTION,
     env.BUNDLE_ID,
     Number(env.APP_APPLE_ID),
@@ -163,7 +168,7 @@ async function verifyWithApple(
     try {
       const sandbox = new SignedDataVerifier(
         certs,
-        true,
+        false,
         Environment.SANDBOX,
         env.BUNDLE_ID,
       );

@@ -25,8 +25,13 @@ the URL goes into the app). Gate progress:
   first request
 - [x] Live contract smoke: GET/bad JSON/overlong → 400, tampered JWS → 401
   (Apple's verifier ran in Workers — the Cloud Run fallback is not needed)
-- [ ] Real sandbox purchase JWS verifies and `eat → 食` returns (needs a
-  device purchase; then paste the URL into `OnlineTranslator.proxyURL`)
+- [x] Real sandbox purchase JWS verified end-to-end 2026-08-06: Kevin's
+  TestFlight trial purchase → Worker → Apple verifier → Google → gold Pick
+  on device. **GATE PASSED — Workers is the accepted runtime.** One
+  deviation from the tech plan: `enableOnlineChecks` is false, because the
+  library's OCSP call (jsrsasign) fails in Workers (every real JWS returned
+  status=2). Offline mode keeps the full pinned-root signature chain; it
+  skips per-request revocation of Apple's chain — accepted risk.
 - [ ] Google quota capped at 20,000 chars/day with evidence
 
 ## Commands
