@@ -22,7 +22,7 @@ final class StoreScreenshots: XCTestCase {
             app.staticTexts["JyutKeep"].waitForExistence(timeout: 15),
             "Onboarding welcome page never appeared — was the app reset before this run?"
         )
-        snap("05-onboarding")
+        snap("06-onboarding")
         var swipes = 0
         while !addPack.isHittable && swipes < 10 {
             app.swipeLeft()
@@ -46,11 +46,23 @@ final class StoreScreenshots: XCTestCase {
         sleep(2)
         snap("01-lookup")
 
-        for (name, tab) in [("02-deck", "Deck"), ("03-climb", "Climb"), ("04-shop", "Shop")] {
+        for (name, tab) in [("03-deck", "Deck"), ("04-climb", "Climb"), ("05-shop", "Shop")] {
             app.tabBars.buttons[tab].tap()
             sleep(2)
             snap(name)
         }
+
+        // The Mastered flame strike, pinned mid-frame by the app's Debug-only
+        // preview mount (CantoApp --screenshot-strike) — no animation to race.
+        app.terminate()
+        app.launchArguments = ["--screenshot-seed", "--screenshot-strike"]
+        app.launch()
+        XCTAssertTrue(
+            app.buttons["lion"].waitForExistence(timeout: 15),
+            "Strike preview never showed the Mastered hand card"
+        )
+        sleep(2)
+        snap("02-battle")
     }
 
     private func snap(_ name: String) {
