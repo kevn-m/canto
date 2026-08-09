@@ -160,6 +160,11 @@ struct SettingsView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .manageSubscriptionsSheet(isPresented: $showManageSubscriptions)
+        // Same re-check as LookupView: a resubscribe in the sheet can beat
+        // the Transaction.updates event.
+        .onChange(of: showManageSubscriptions) { _, showing in
+            if !showing { Task { await premiumStore.prepare() } }
+        }
         .onAppear {
             familyRewardsEnabled = gameStore.familyRewardsEnabled()
             exportURL = writeSnapshot()

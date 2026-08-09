@@ -68,6 +68,11 @@ struct LookupView: View {
             onClear: clearLookup
         )
         .manageSubscriptionsSheet(isPresented: $showManageSubscriptions)
+        // A resubscribe inside the sheet can beat the Transaction.updates
+        // event (sandbox delays it for minutes), leaving needsAttention stuck.
+        .onChange(of: showManageSubscriptions) { _, showing in
+            if !showing { Task { await premiumStore.prepare() } }
+        }
         .alert("Cantonese voice not installed", isPresented: $showVoiceUnavailableAlert) {
             Button("OK", role: .cancel) {}
         } message: {
