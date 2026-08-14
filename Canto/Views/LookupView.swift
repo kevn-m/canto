@@ -59,6 +59,8 @@ struct LookupView: View {
                 }
             },
             onKeepCustom: keepCustom,
+            // Both buttons call purchase(): StoreKit applies the intro offer
+            // itself when the account is eligible.
             onStartTrial: { Task { await premiumStore.purchase() } },
             onSubscribe: { Task { await premiumStore.purchase() } },
             onRestore: { Task { await premiumStore.restore() } },
@@ -67,12 +69,7 @@ struct LookupView: View {
             onShowMore: showMore,
             onClear: clearLookup
         )
-        .manageSubscriptionsSheet(isPresented: $showManageSubscriptions)
-        // A resubscribe inside the sheet can beat the Transaction.updates
-        // event (sandbox delays it for minutes), leaving needsAttention stuck.
-        .onChange(of: showManageSubscriptions) { _, showing in
-            if !showing { Task { await premiumStore.prepare() } }
-        }
+        .premiumManageSheet(isPresented: $showManageSubscriptions, store: premiumStore)
         .alert("Cantonese voice not installed", isPresented: $showVoiceUnavailableAlert) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -304,7 +301,10 @@ struct LookupView: View {
                 await MainActor.run {
                     guard !Task.isCancelled, trimmed == lastLoggedQuery else { return }
                     // The proxy is the entitlement authority: a 401/403 means
-                    // the stored JWS is no longer good, so drop it first.
+                    // the stored JWS is no longer good, so drop it first. But
+                    // only if it's still the JWS this request carried — a user
+                    // who fixed the subscription mid-flight keeps the fresh one.
+                    guard premiumStore.transactionJWS == transactionJWS else { return }
                     premiumStore.markNeedsAttention()
                     pickPresentation = .subscriptionNeedsAttention
                 }

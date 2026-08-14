@@ -26,34 +26,32 @@ enum PremiumAccessState: Equatable {
     // deinit anyway).
     private var product: Product?
     private var updatesTask: Task<Void, Never>?
+    // prepare() has several triggers (launch, purchase, restore, manage-sheet
+    // close, Transaction.updates). Overlapping runs resolve in finish order,
+    // not start order, so each run commits only while it is still the newest
+    // (BattleView's heroAttackGeneration pattern).
+    private var prepareGeneration = 0
 
     func prepare() async {
+        prepareGeneration += 1
+        let gen = prepareGeneration
         accessState = .loading
         transactionJWS = nil
-
-        let product: Product
-        do {
-            guard let loaded = try await Product.products(for: [Self.productID]).first else {
-                accessState = .needsAttention
-                return
-            }
-            product = loaded
-            self.product = loaded
-        } catch {
-            NSLog("PremiumStore: product load failed")
-            accessState = .needsAttention
-            return
-        }
-        offer = Self.makeOffer(from: product)
         startUpdatesTaskIfNeeded()
 
+        // Entitlements first: they're cached on-device and work offline. A
+        // subscriber must never see needsAttention just because the App Store
+        // catalogue fetch failed — that check needs the network, this doesn't.
         for await entitlement in Transaction.currentEntitlements {
             switch entitlement {
             case .verified(let transaction) where transaction.productID == Self.productID:
+                guard gen == prepareGeneration else { return }
                 transactionJWS = entitlement.jwsRepresentation
                 accessState = .entitled
                 return
             case .unverified(let transaction, _) where transaction.productID == Self.productID:
+                guard gen == prepareGeneration else { return }
+                NSLog("PremiumStore: unverified entitlement")
                 accessState = .needsAttention
                 return
             default:
@@ -61,15 +59,38 @@ enum PremiumAccessState: Equatable {
             }
         }
 
+        let product: Product
+        do {
+            guard let loaded = try await Product.products(for: [Self.productID]).first else {
+                guard gen == prepareGeneration else { return }
+                NSLog("PremiumStore: product missing from catalogue")
+                accessState = .needsAttention
+                return
+            }
+            product = loaded
+            self.product = loaded
+        } catch {
+            guard gen == prepareGeneration else { return }
+            NSLog("PremiumStore: product load failed: %@", error.localizedDescription)
+            accessState = .needsAttention
+            return
+        }
+        offer = Self.makeOffer(from: product)
+
         // No current entitlement: billing-retry means a subscriber to help,
-        // expired/revoked means a plain non-subscriber.
+        // expired/revoked means a plain non-subscriber. A status-fetch error
+        // falls through to the paywall on purpose — the safest wrong answer.
         if let statuses = try? await product.subscription?.status {
             for status in statuses {
                 if status.state == .inBillingRetryPeriod {
+                    guard gen == prepareGeneration else { return }
+                    NSLog("PremiumStore: subscription in billing retry")
                     accessState = .needsAttention
                     return
                 }
                 if case .unverified = status.transaction {
+                    guard gen == prepareGeneration else { return }
+                    NSLog("PremiumStore: unverified subscription status")
                     accessState = .needsAttention
                     return
                 }
@@ -77,6 +98,7 @@ enum PremiumAccessState: Equatable {
         }
 
         let trialEligible = await product.subscription?.isEligibleForIntroOffer ?? false
+        guard gen == prepareGeneration else { return }
         accessState = .notSubscribed(trialEligible: trialEligible)
     }
 
@@ -114,11 +136,12 @@ enum PremiumAccessState: Equatable {
             try await AppStore.sync()
             await prepare()
         } catch {
+            // Sync failing (network blip, cancelled sign-in sheet) is not
+            // evidence of a broken subscription: keep whatever the local
+            // entitlements say. A never-subscribed user who taps Restore out
+            // of curiosity must land back on the paywall, not needsAttention.
             NSLog("PremiumStore: restore sync failed")
             await prepare()
-            if accessState != .entitled {
-                markNeedsAttention()
-            }
         }
     }
 
@@ -137,7 +160,7 @@ enum PremiumAccessState: Equatable {
                     await transaction.finish()
                     await self.prepare()
                 case .unverified(let transaction, _) where transaction.productID == Self.productID:
-                    await MainActor.run { self.markNeedsAttention() }
+                    self.markNeedsAttention()
                 default:
                     continue
                 }

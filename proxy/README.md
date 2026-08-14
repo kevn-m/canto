@@ -34,6 +34,15 @@ the URL goes into the app). Gate progress:
   skips per-request revocation of Apple's chain — accepted risk.
 - [x] Google quota capped at 20,000 chars/day 2026-08-06 (evidence:
   `claude-docs/canto/active/premium-pick-lookup-redesign/references/google-quota-cap-20000-2026-08-06.png`)
+- Accepted risk (2026-08-11 hardened review): `verifyWithApple` falls back to
+  the SANDBOX environment, so a free sandbox purchase yields a JWS the live
+  Worker accepts — a paywall bypass in principle. Kept deliberately: App
+  Review's own IAP tests run as sandbox purchases against the production app,
+  so rejecting sandbox breaks review. Blast radius is bounded by the 20k/day
+  quota (~$0.40/day worst case); the burn-everyone's-quota DoS is real but
+  needs a motivated attacker for a niche kids app. Revisit (per-JWS rate cap
+  in the Worker, or a tiny separate sandbox budget) if quota exhaustion ever
+  shows up in the Cloudflare logs.
 
 ## Commands
 

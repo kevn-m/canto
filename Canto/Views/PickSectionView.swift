@@ -153,6 +153,7 @@ struct PickSectionView: View {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 24))
                         .foregroundStyle(GameTheme.green)
+                        .accessibilityLabel("Added")
                 } else {
                     Button("Keep anyway") {
                         showingEditor.toggle()
@@ -350,5 +351,17 @@ private struct CheckingShimmer: View {
             }
         }
         .allowsHitTesting(false)
+    }
+}
+
+// Manage sheet plus a state re-check when it closes, shared by Lookup and
+// Settings: a resubscribe inside the sheet can beat the Transaction.updates
+// event (sandbox delays it for minutes), leaving needsAttention stuck.
+extension View {
+    func premiumManageSheet(isPresented: Binding<Bool>, store: PremiumStore) -> some View {
+        manageSubscriptionsSheet(isPresented: isPresented)
+            .onChange(of: isPresented.wrappedValue) { _, showing in
+                if !showing { Task { await store.prepare() } }
+            }
     }
 }
