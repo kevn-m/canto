@@ -11,6 +11,7 @@ struct CardPlayView: View {
 
     @State private var speaker = CantoneseSpeaker()
     @State private var flipped = false
+    @AppStorage("cardArtMode") private var cardArtMode = CardArtMode.mixed
     private let photos = CardPhotos()
 
     var body: some View {
@@ -100,18 +101,25 @@ struct CardPlayView: View {
 
     @ViewBuilder
     private var frontArt: some View {
-        if let filename = card.photoFilename, let uiImage = photos.load(filename: filename) {
+        let photo = card.photoFilename.flatMap { photos.load(filename: $0) }
+        let sprite = SpriteArt.cardImage(forEnglish: card.english)
+        switch CardArtResolver.resolve(mode: cardArtMode, photo: photo, sprite: sprite) {
+        case .photo(let uiImage):
             Image(uiImage: uiImage)
                 .resizable()
                 .scaledToFit()
                 .frame(maxHeight: 200)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
-        } else if let sprite = SpriteArt.cardImage(forEnglish: card.english) {
+        case .sprite(let sprite):
             Image(uiImage: sprite)
                 .resizable()
                 .interpolation(.none)
                 .scaledToFit()
                 .frame(maxHeight: 200)
+        case .placeholder:
+            CardArtPlaceholder(size: 200, cornerRadius: 16)
+        case .none:
+            EmptyView()
         }
         Text(card.english)
             .font(GameTheme.title(48))

@@ -6,6 +6,7 @@ struct SettingsView: View {
     @ObservedObject private var gameStore = GameStore.shared
     @State private var showManageSubscriptions = false
     @AppStorage("hasOnboarded") private var hasOnboarded = false
+    @AppStorage("cardArtMode") private var cardArtMode = CardArtMode.mixed
     @State private var showResetDialog = false
     @State private var familyRewardsEnabled = false
     @State private var exportURL: URL?
@@ -40,6 +41,24 @@ struct SettingsView: View {
                 TavernSignHeader(title: "Settings")
                     .padding(.bottom, 4)
                 List {
+                    Section {
+                        // One row per mode with a preview tile — a segmented
+                        // control can't show what each option looks like.
+                        ForEach(CardArtMode.allCases, id: \.self) { mode in
+                            CardArtModeRow(mode: mode, selected: cardArtMode == mode) {
+                                cardArtMode = mode
+                            }
+                        }
+                    } header: {
+                        Text("Card art")
+                            .font(GameTheme.title(13))
+                            .foregroundStyle(GameTheme.cream.opacity(0.6))
+                    } footer: {
+                        Text("What fills the art slot on each card. The English word always shows.")
+                            .foregroundStyle(GameTheme.cream.opacity(0.6))
+                    }
+                    .listRowBackground(GameTheme.navy.opacity(0.4))
+
                     Section {
                         HStack {
                             Text("Pick access")
@@ -248,5 +267,83 @@ struct SettingsView: View {
         } catch {
             importMessage = error.localizedDescription
         }
+    }
+}
+
+// One selectable row in the card-art picker: preview tile + label + meaning +
+// selection mark. Rows instead of a segmented control so each option can show
+// what it actually looks like.
+private struct CardArtModeRow: View {
+    let mode: CardArtMode
+    let selected: Bool
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: 12) {
+                preview
+                    .frame(width: 44, height: 44)
+                    .background(GameTheme.cream)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(GameTheme.gold, lineWidth: 2))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(mode.label)
+                        .font(GameTheme.title(16))
+                        .foregroundStyle(GameTheme.cream)
+                    Text(mode.detail)
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(GameTheme.cream.opacity(0.6))
+                }
+                Spacer()
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 22))
+                    .foregroundStyle(selected ? GameTheme.gold : GameTheme.cream.opacity(0.3))
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    // Example art per mode, drawn from the same assets the cards use. "cat"
+    // ships as a bundled sprite; if it's ever renamed the character stands in.
+    @ViewBuilder
+    private var preview: some View {
+        switch mode {
+        case .mixed:
+            spriteOrCharacter
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "photo.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(GameTheme.navy)
+                        .padding(2)
+                }
+        case .sprites:
+            spriteOrCharacter
+        case .photos:
+            Image(systemName: "photo.fill")
+                .font(.system(size: 20))
+                .foregroundStyle(GameTheme.navy)
+        case .plain:
+            characterTile
+        }
+    }
+
+    @ViewBuilder
+    private var spriteOrCharacter: some View {
+        if let sprite = SpriteArt.cardImage(forEnglish: "cat") {
+            Image(uiImage: sprite)
+                .resizable()
+                .interpolation(.none)
+                .scaledToFit()
+                .padding(3)
+        } else {
+            characterTile
+        }
+    }
+
+    private var characterTile: some View {
+        Text("貓")
+            .font(.system(size: 26, weight: .bold, design: .rounded))
+            .foregroundStyle(GameTheme.navy)
     }
 }

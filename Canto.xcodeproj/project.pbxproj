@@ -1432,6 +1432,7 @@
 		9284015D310D9D7CA8289105 /* turnip.png in Resources */ = {isa = PBXBuildFile; fileRef = 021A206ED0380CAC4073C918 /* turnip.png */; };
 		928E689BC83927AE32C7CC4A /* librarian.png in Resources */ = {isa = PBXBuildFile; fileRef = BB05A69BD76B09700867DCCD /* librarian.png */; };
 		92A761C95D24B03A4AE23F1F /* typist.png in Resources */ = {isa = PBXBuildFile; fileRef = 9AE2C2A1017FB81008629393 /* typist.png */; };
+		92D5BC1626EAB8917BCD4FAC /* CardArtResolverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 599F626346FBFEC761ED72A4 /* CardArtResolverTests.swift */; };
 		92DEF02DE6B1D6F86132C9A3 /* hamstring.png in Resources */ = {isa = PBXBuildFile; fileRef = AC1CC42B2855768CC0F5339D /* hamstring.png */; };
 		92E79B3C494905994E28651C /* cavalry.png in Resources */ = {isa = PBXBuildFile; fileRef = DD89CAD576B1E6587AC918E5 /* cavalry.png */; };
 		9314203B9C0A65E71E692F22 /* grandpa.png in Resources */ = {isa = PBXBuildFile; fileRef = 5C4F117ABE6E0A93258D4D01 /* grandpa.png */; };
@@ -2360,6 +2361,7 @@
 		E9E1CAFBE71FA3832F1FA730 /* keyboard.png in Resources */ = {isa = PBXBuildFile; fileRef = 00788C2B6B0603201C5AB24D /* keyboard.png */; };
 		EA008058114C33F0EA1C0596 /* gnaw.png in Resources */ = {isa = PBXBuildFile; fileRef = 4729EA6E61AA581B91BE6120 /* gnaw.png */; };
 		EA3028773B2D0F389A7AD913 /* spa.png in Resources */ = {isa = PBXBuildFile; fileRef = 21422C213FE1E32939F5E102 /* spa.png */; };
+		EA3D812A288BF1F935836ADA /* CardArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D7C0CA7DE5129E4C9B86DDD /* CardArt.swift */; };
 		EA6D9598154A60502598EE45 /* pump.png in Resources */ = {isa = PBXBuildFile; fileRef = 6922A4D0F48167B12C26EA41 /* pump.png */; };
 		EA77B684E01E0A0D3DF6C1DD /* postmark.png in Resources */ = {isa = PBXBuildFile; fileRef = AED5DAEE675FE00A50B4AAD1 /* postmark.png */; };
 		EAAA245EAE92EBC6935E418C /* flowerbed.png in Resources */ = {isa = PBXBuildFile; fileRef = E26AE34D67411CEF0DAE6446 /* flowerbed.png */; };
@@ -3233,6 +3235,7 @@
 		3D38C54910704D169F509118 /* trainer.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = trainer.png; sourceTree = "<group>"; };
 		3D54E9ACF30AA3F97EAFA393 /* OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = OFL.txt; sourceTree = "<group>"; };
 		3D74683B38BB9B18501A2DFB /* peanut.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = peanut.png; sourceTree = "<group>"; };
+		3D7C0CA7DE5129E4C9B86DDD /* CardArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardArt.swift; sourceTree = "<group>"; };
 		3D940538EDB082D20F81662F /* pigsty.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = pigsty.png; sourceTree = "<group>"; };
 		3DBC8D36BEEC7ED58A7F7218 /* hoe.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = hoe.png; sourceTree = "<group>"; };
 		3DDAEA1C9255362EB93D80C9 /* cloth.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = cloth.png; sourceTree = "<group>"; };
@@ -3509,6 +3512,7 @@
 		5987720B624C1A2FB1297E30 /* badminton.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = badminton.png; sourceTree = "<group>"; };
 		59882C38BFC3925126AC0249 /* tortellini.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = tortellini.png; sourceTree = "<group>"; };
 		599680D133D79061B52DA856 /* alfalfa.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = alfalfa.png; sourceTree = "<group>"; };
+		599F626346FBFEC761ED72A4 /* CardArtResolverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardArtResolverTests.swift; sourceTree = "<group>"; };
 		59B598F471DC6FCC746698BC /* farmland.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = farmland.png; sourceTree = "<group>"; };
 		59DE395D3B14E6B46413FDAA /* spray.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = spray.png; sourceTree = "<group>"; };
 		59E126563DF5A0CFA73E2479 /* ecologist.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = ecologist.png; sourceTree = "<group>"; };
@@ -5214,6 +5218,7 @@
 				393F4F5E0E275958554819CA /* BadgesView.swift */,
 				51BC4C3491C15749FE543B01 /* BattleView.swift */,
 				84CA9D806C07C1BF39769FE6 /* CameraPicker.swift */,
+				3D7C0CA7DE5129E4C9B86DDD /* CardArt.swift */,
 				41C28FAE8CA06799AE9CA520 /* CardPlayView.swift */,
 				BBB0D882D3E8EB68EFACB857 /* DeckCardDetailView.swift */,
 				BB83AEA67F0DDAC154A927ED /* DeckView.swift */,
@@ -5302,6 +5307,7 @@
 				FFA7A23B0DEB5470C996D5D4 /* BadgeEngineTests.swift */,
 				E515F93170C95342E9B5CBAB /* BattleEngineTests.swift */,
 				C61C02CB19B0DA0520FFD65C /* CantoneseSpeakerTests.swift */,
+				599F626346FBFEC761ED72A4 /* CardArtResolverTests.swift */,
 				B5928EE16CD403B45E5744A0 /* CardPhotosTests.swift */,
 				78B8C874B5DA5F7232B19C21 /* DeckExportTests.swift */,
 				C3B77AC7B2CD0511F31218C0 /* DeckSearchTests.swift */,
@@ -10530,6 +10536,7 @@
 				E21AEB5C4916F98A92F94020 /* CameraPicker.swift in Sources */,
 				836022555801767C3681139E /* CantoApp.swift in Sources */,
 				B6F3E5DE852976155190EFDD /* CantoneseSpeaker.swift in Sources */,
+				EA3D812A288BF1F935836ADA /* CardArt.swift in Sources */,
 				BB9AC54B7BB2B0EB36D569C0 /* CardPhotos.swift in Sources */,
 				0694C696EF4156CBE4BE1B6A /* CardPlayView.swift in Sources */,
 				B31CEA86B2ACF82034D72DB6 /* CardRecord.swift in Sources */,
@@ -10575,6 +10582,7 @@
 				AE2B47D920D76DF6943ACC18 /* BadgeEngineTests.swift in Sources */,
 				58C3ED21E1E734A561CCD06B /* BattleEngineTests.swift in Sources */,
 				AFC32945D7F99821774BC0E8 /* CantoneseSpeakerTests.swift in Sources */,
+				92D5BC1626EAB8917BCD4FAC /* CardArtResolverTests.swift in Sources */,
 				E712A179C6664DAA95BA773C /* CardPhotosTests.swift in Sources */,
 				C1ABE009E89816510A8A8B5A /* DeckExportTests.swift in Sources */,
 				A1B12DD2826192E37C5D5244 /* DeckSearchTests.swift in Sources */,

@@ -155,6 +155,31 @@ final class DesignSnapshotTests: XCTestCase {
         }
     }
 
+    // The four Card art modes, crossed with a card that has a bundled sprite
+    // ("lion") and one that has neither photo nor sprite - every mode/asset
+    // combo that CardPlayView's frontArt can hit.
+    func test_cardFrontArtModesRender() {
+        let spriteCard = sampleCards[1] // "lion" - has a bundled sprite, no photo.
+        let noArtCard = CardRecord(
+            id: 98, traditional: "無", jyutping: "mou4", english: "zzz-no-art-word", box: 0, dueOn: "2026-01-01"
+        )
+        let defaults = UserDefaults.standard
+        let previousMode = defaults.string(forKey: "cardArtMode")
+        defer {
+            if let previousMode { defaults.set(previousMode, forKey: "cardArtMode") }
+            else { defaults.removeObject(forKey: "cardArtMode") }
+        }
+        for mode in CardArtMode.allCases {
+            defaults.set(mode.rawValue, forKey: "cardArtMode")
+            snapshot("card-front-\(mode.rawValue)-sprite") {
+                CardPlayView(card: spriteCard) { _ in }
+            }
+            snapshot("card-front-\(mode.rawValue)-no-art") {
+                CardPlayView(card: noArtCard) { _ in }
+            }
+        }
+    }
+
     func test_cardBackRenders() {
         snapshot("card-back") {
             CardPlayView(card: sampleCards[1], previewFlipped: true) { _ in }

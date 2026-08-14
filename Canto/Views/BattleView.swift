@@ -1167,24 +1167,26 @@ struct HandCardView: View {
         }
     }
 
+    // Always Mixed semantics here, regardless of the user's setting - the
+    // hand is for battling, not for testing the display mode.
     @ViewBuilder
     private var artView: some View {
-        if let filename = card.photoFilename, let photo = photos.load(filename: filename) {
+        let photo = card.photoFilename.flatMap { photos.load(filename: $0) }
+        let sprite = SpriteArt.cardImage(forEnglish: card.english)
+        switch CardArtResolver.resolve(mode: .mixed, photo: photo, sprite: sprite) {
+        case .photo(let photo):
             Image(uiImage: photo)
                 .resizable()
                 .scaledToFill()
                 .frame(width: 76, height: 76)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
-        } else if let sprite = SpriteArt.cardImage(forEnglish: card.english) {
+        case .sprite(let sprite):
             Image(uiImage: sprite)
                 .resizable()
                 .interpolation(.none)
                 .scaledToFit()
-        } else {
-            Text(card.traditional)
-                .font(GameTheme.title(40))
-                .foregroundStyle(GameTheme.navy)
-                .minimumScaleFactor(0.5)
+        case .placeholder, .none:
+            CardArtPlaceholder(size: 76, cornerRadius: 10)
         }
     }
 }

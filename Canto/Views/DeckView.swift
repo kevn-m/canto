@@ -409,21 +409,28 @@ struct DeckRow: View {
         }
     }
 
+    // Always Mixed semantics here, regardless of the user's setting -
+    // thumbnails are for browsing, not for testing the display mode.
     private var thumbnail: some View {
         Group {
-            if let filename = entry.photoFilename, let uiImage = photos.load(filename: filename) {
+            let photo = entry.photoFilename.flatMap { photos.load(filename: $0) }
+            let sprite = SpriteArt.cardImage(forEnglish: entry.english)
+            switch CardArtResolver.resolve(mode: .mixed, photo: photo, sprite: sprite) {
+            case .photo(let uiImage):
                 Image(uiImage: uiImage)
                     .resizable()
                     .scaledToFill()
-            } else if let sprite = SpriteArt.cardImage(forEnglish: entry.english) {
+            case .sprite(let sprite):
                 Image(uiImage: sprite)
                     .resizable()
                     .interpolation(.none)
                     .scaledToFit()
                     .padding(3)
-            } else {
-                Text(entry.traditional)
-                    .font(.system(size: 22, weight: .bold))
+            case .placeholder, .none:
+                // No photo and no sprite: show the character, not an empty
+                // tile — a blank cream square reads as broken art.
+                Text(String(entry.traditional.prefix(1)))
+                    .font(.system(size: 26, weight: .bold, design: .rounded))
                     .foregroundStyle(GameTheme.navy)
             }
         }
