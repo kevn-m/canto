@@ -36,8 +36,10 @@ if [[ -z "$DEV" ]]; then
     DEVS="$(xcrun devicectl list devices --json-output /tmp/deploy-devs.json -q >/dev/null 2>&1; python3 -c "
 import json
 for d in json.load(open('/tmp/deploy-devs.json'))['result']['devices']:
-    if d.get('hardwareProperties', {}).get('deviceType') == 'iPhone':
-        print(d['hardwareProperties']['udid'])
+    hw, conn = d.get('hardwareProperties', {}), d.get('connectionProperties', {})
+    # Xcode 27 lists simulators as paired iPhones too.
+    if hw.get('deviceType') == 'iPhone' and hw.get('reality') == 'physical' and conn.get('pairingState') == 'paired':
+        print(hw['udid'])
 " 2>/dev/null || true)"
     COUNT="$(printf '%s' "$DEVS" | grep -c . || true)"
     [[ "$COUNT" -gt 0 ]] && echo "xctrace sees no device; trying paired iPhone(s) via devicectl" >&2
