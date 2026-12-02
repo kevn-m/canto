@@ -64,7 +64,12 @@ enum TowerEngine {
     static let baseFloors: [RunState.Floor] = Biome.tower.floors
 
     static func makeFreshRun(biome: Biome = .tower) -> RunState {
-        let floors = biome.floors
+        var floors = biome.floors
+        #if DEBUG
+        if HarnessOverrides.quickClimb {
+            for i in floors.indices { floors[i].maxHP = 1 }
+        }
+        #endif
         return RunState(
             floors: floors,
             floorIndex: 0,

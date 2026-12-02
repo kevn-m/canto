@@ -219,12 +219,29 @@ cmd_flow() {
 
 # The full unattended pass: build, fresh install, every flow. Exit code is the verdict;
 # the screenshots are for a human or agent to judge against the screen rules in CLAUDE.md.
+# True when the app was never built, or a source file changed since the last build.
+needs_build() {
+    [[ -f "$APP/Canto" ]] || return 0
+    [[ -n "$(cd "$ROOT" && find Canto project.yml -newer "$APP/Canto" -print -quit)" ]]
+}
+
+smoke_cleanup() {
+    cmd_proxy stop >/dev/null
+    # Leave a simulator someone else booted alone; stop the one smoke booted.
+    (( SMOKE_BOOTED )) && cmd_down >/dev/null
+    return 0
+}
+
 cmd_smoke() {
-    local skip_build=0; [[ "${1:-}" == "--no-build" ]] && skip_build=1
+    local build=auto
+    case "${1:-}" in --no-build) build=no ;; --build) build=yes ;; "") ;; *) die "usage: sim smoke [--build|--no-build]" ;; esac
+    need_udid
+    SMOKE_BOOTED=0; booted || SMOKE_BOOTED=1
     cmd_up
-    (( skip_build )) || cmd_build
+    trap smoke_cleanup EXIT
+    if [[ "$build" == yes ]] || { [[ "$build" == auto ]] && needs_build; }; then cmd_build
+    else echo "✓ build is current, skipped"; fi
     cmd_proxy start
-    trap 'cmd_proxy stop >/dev/null' EXIT
     rm -f "$OUT"/smoke-*.png
     local failed=() f name
     for f in "$FLOWS"/*.yaml; do
@@ -254,7 +271,9 @@ harness/sim — drive JyutKeep on the "$SIM_NAME" simulator
   tap "<text>" | type "<text>" | swipe left|right|up|down
   logs                      the app's log, last 10 minutes
   flow <name>               run harness/flows/<name>.yaml
-  smoke [--no-build]        build, then every flow on a fresh install; exit 1 on any failure
+  smoke [--build|--no-build]
+                            build if sources changed, then every flow on a fresh install;
+                            exit 1 on any failure; shuts the simulator down if smoke booted it
 EOF
 }
 

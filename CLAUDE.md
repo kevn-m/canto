@@ -31,9 +31,15 @@ never `Canto.xcodeproj` directly, then run `xcodegen generate`.
 ## Agent-driven simulator tests (harness/)
 
 ```bash
-harness/sim smoke            # build, then every harness/flows/*.yaml on a fresh install; exit 1 on any failure
-harness/sim smoke --no-build
+harness/sim smoke            # build if Canto/ or project.yml changed, then every harness/flows/*.yaml on a fresh install
+harness/sim smoke --build    # force the build; --no-build skips it
 ```
+
+`smoke` exits 1 on any failure. It also stops the simulator at the end if
+`smoke` booted it, because a simulator left on uses about 1.5 GB.
+`happy-path.yaml` is the end-to-end regression check. It runs onboarding with the starter words,
+a lookup with Keep, the Deck, a won climb (always Hit, so the deal doesn't matter)
+and a Shop purchase.
 
 After any change you build, run `harness/sim smoke`, then Read every PNG under
 `SCREENSHOTS:` and judge it against the standing screen rules (Design work,
@@ -45,12 +51,16 @@ poking: `harness/sim proxy start`, `launch [--free] [--onboarding] [--seed]`,
   `proxy/`, with the same status codes. `zzquota`, `zzdown`, `zzforbidden` and `zzhang`
   force each failure. Add words to its `WORDS` table as flows need them.
 - Debug-only launch args in `Canto/Models/HarnessOverrides.swift`: `-harnessProxy`
-  (loopback only) and `-harnessPremium entitled|none`, which skips StoreKit.
+  (loopback only), `-harnessPremium entitled|none`, which skips StoreKit, and
+  `-harnessQuickClimb YES`, which gives every floor of a new climb 1 HP.
   `-hasOnboarded YES|NO` is plain `@AppStorage`. In Maestro YAML, quote it (`"YES"`);
   a bare `true` is not read.
 - New flow: add `harness/flows/<name>.yaml` with `clearState: true` and a
   `takeScreenshot: smoke-<name>`. Tap the search field by `id: "lookup.query"`
-  (the placeholder isn't in the tree).
+  (the placeholder isn't in the tree). Battle taps use `battle.hand.card` and
+  `battle.card.face`. The hand stays in the tree under an open card, so gate
+  the hand tap on `notVisible: "Hit"`. Never use `waitForAnimationToEnd` in a
+  battle: the screen never stops animating, so each wait runs to its timeout.
 - Maestro lives in `~/.maestro/bin`. Never run two `smoke` runs at once. They share the simulator and port 3796.
 
 ## Build to a physical iPhone (CLI, no Xcode GUI)

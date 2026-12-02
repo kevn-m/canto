@@ -8,6 +8,7 @@ appId: com.kevinmok.jyutkeep
       harnessPremium: "entitled"
       hasOnboarded: "YES"
 - tapOn:
+    waitToSettleTimeoutMs: 500
     id: "lookup.query"
 - inputText: "eat"
 - pressKey: Enter

@@ -20,6 +20,7 @@ struct CardPlayView: View {
             cardFace
                 .contentShape(Rectangle())
                 .onTapGesture(perform: flip)
+                .accessibilityIdentifier("battle.card.face")
             if !flipped {
                 Text("Tap to flip")
                     .font(GameTheme.title(16))

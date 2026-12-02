@@ -8,12 +8,15 @@ appId: com.kevinmok.jyutkeep
       harnessPremium: "entitled"
       hasOnboarded: "YES"
 - tapOn:
+    waitToSettleTimeoutMs: 500
     id: "lookup.query"
 - inputText: "zzquota"
 - pressKey: Enter
 - waitForAnimationToEnd
 - takeScreenshot: smoke-proxy-quota
-- tapOn: "Clear search"
+- tapOn:
+    waitToSettleTimeoutMs: 500
+    text: "Clear search"
 - inputText: "zzdown"
 - pressKey: Enter
 - waitForAnimationToEnd

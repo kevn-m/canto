@@ -632,6 +632,7 @@ struct BattleView: View {
                     HandCardView(card: card)
                 }
                 .buttonStyle(HandCardButtonStyle())
+                .accessibilityIdentifier("battle.hand.card")
                 // A slight fan, like cards held across the table.
                 .rotationEffect(.degrees(Double(index - (hand.count - 1) / 2) * 5))
                 .offset(y: abs(Double(index) - Double(hand.count - 1) / 2) * 10)

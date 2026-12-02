@@ -1,0 +1,107 @@
+# The whole loop a new player does: intro, starter words, look up and keep a word,
+# see it in the Deck, win a climb, then spend the CantoBux in the Shop.
+appId: com.kevinmok.jyutkeep
+---
+- launchApp:
+    clearState: true
+    arguments:
+      harnessProxy: "http://127.0.0.1:3796/translate"
+      harnessPremium: "entitled"
+      hasOnboarded: "NO"
+      harnessQuickClimb: "YES"
+- repeat:
+    while:
+      notVisible: "Add starter words"
+    times: 10
+    commands:
+      - tapOn:
+          waitToSettleTimeoutMs: 500
+          text: "Next"
+- takeScreenshot: smoke-happy-1-starter
+- tapOn:
+    waitToSettleTimeoutMs: 500
+    text: "Add starter words"
+- tapOn:
+    waitToSettleTimeoutMs: 500
+    id: "lookup.query"
+- inputText: "water"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Pick"
+    timeout: 8000
+- takeScreenshot: smoke-happy-2-lookup
+- tapOn:
+    waitToSettleTimeoutMs: 500
+    text: "水"
+- tapOn:
+    waitToSettleTimeoutMs: 500
+    text: "Add to deck"
+- assertVisible: "Added"
+- takeScreenshot: smoke-happy-3-kept
+- tapOn:
+    waitToSettleTimeoutMs: 500
+    text: "Deck"
+- scrollUntilVisible:
+    element: "水"
+    direction: DOWN
+- takeScreenshot: smoke-happy-4-deck
+- tapOn:
+    waitToSettleTimeoutMs: 500
+    text: "Climb"
+- tapOn:
+    waitToSettleTimeoutMs: 500
+    text: "Start"
+# Grading is self-report, so "always Hit" wins whatever cards are dealt.
+# The hand stays in the tree under an open card, so only tap it when no card is open.
+- repeat:
+    while:
+      notVisible: "Climb again"
+    times: 60
+    commands:
+      - runFlow:
+          when:
+            visible: "Not today"
+          commands:
+            - tapOn:
+                waitToSettleTimeoutMs: 500
+                optional: true
+                text: "Not today"
+      - runFlow:
+          when:
+            visible: "Tap to flip"
+          commands:
+            - tapOn:
+                waitToSettleTimeoutMs: 500
+                optional: true
+                id: "battle.card.face"
+      - runFlow:
+          when:
+            visible: "Hit"
+          commands:
+            - tapOn:
+                waitToSettleTimeoutMs: 500
+                optional: true
+                text: "Hit"
+      - runFlow:
+          when:
+            visible:
+              id: "battle.hand.card"
+            notVisible: "Hit"
+          commands:
+            - tapOn:
+                waitToSettleTimeoutMs: 500
+                optional: true
+                id: "battle.hand.card"
+                index: 0
+- assertVisible: "Climb again"
+- takeScreenshot: smoke-happy-5-climb-done
+- tapOn:
+    waitToSettleTimeoutMs: 500
+    text: "Shop"
+    index: 0
+- tapOn:
+    waitToSettleTimeoutMs: 500
+    text: "Buy \\(15\\)"
+    index: 0
+- assertVisible: "Unequip"
+- takeScreenshot: smoke-happy-6-shop

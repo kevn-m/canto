@@ -7,11 +7,19 @@ appId: com.kevinmok.jyutkeep
       harnessProxy: "http://127.0.0.1:3796/translate"
       harnessPremium: "entitled"
       hasOnboarded: "YES"
-- tapOn: "Climb"
+- tapOn:
+    waitToSettleTimeoutMs: 500
+    text: "Climb"
 - takeScreenshot: smoke-tab-climb
-- tapOn: "Deck"
+- tapOn:
+    waitToSettleTimeoutMs: 500
+    text: "Deck"
 - takeScreenshot: smoke-tab-deck
-- tapOn: "Shop"
+- tapOn:
+    waitToSettleTimeoutMs: 500
+    text: "Shop"
 - takeScreenshot: smoke-tab-shop
-- tapOn: "Settings"
+- tapOn:
+    waitToSettleTimeoutMs: 500
+    text: "Settings"
 - takeScreenshot: smoke-tab-settings
