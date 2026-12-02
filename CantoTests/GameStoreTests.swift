@@ -1105,6 +1105,20 @@ final class GameStoreTests: XCTestCase {
         XCTAssertNotNil(store.lastError)
     }
 
+    // The banner is for a kid: it must say what happened, never leak SQL.
+    func test_failedSave_showsPlainMessageNotSQL() throws {
+        let store = GameStore(directory: tempDir)
+        try rawGameQueue(in: tempDir).write { db in
+            try db.execute(sql: "DROP TABLE runs")
+        }
+
+        XCTAssertNil(store.startRun(on: "2026-07-04", state: makeRunState()))
+
+        drainMainQueue()
+        XCTAssertEqual(store.lastError, GameStore.saveFailedMessage)
+        XCTAssertFalse(store.lastError?.contains("SQL") ?? true)
+    }
+
     func test_todaysRun_clearsCorruptRowSoAFreshRunCanStart() throws {
         let store = GameStore(directory: tempDir)
         XCTAssertNotNil(store.startRun(on: "2026-07-04", state: makeRunState()))

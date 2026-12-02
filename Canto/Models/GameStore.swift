@@ -68,7 +68,8 @@ final class GameStore: ObservableObject {
             dbQueue = queue
         } catch {
             dbQueue = nil
-            reportError("Couldn't open the game database: \(error.localizedDescription)")
+            NSLog("GameStore: open failed: %@", String(describing: error))
+            reportError(Self.openFailedMessage)
         }
     }
 
@@ -186,6 +187,12 @@ final class GameStore: ObservableObject {
         try db.execute(sql: "PRAGMA user_version = 5")
     }
 
+    // The banner is read by a kid, so it says what happened in plain words.
+    // The SQLite detail goes to the log instead.
+    static let openFailedMessage = "Your game couldn't load. Close JyutKeep and open it again."
+    static let readFailedMessage = "Your game couldn't load just now. Try again."
+    static let saveFailedMessage = "That didn't save. Try again."
+
     func clearError() {
         reportError(nil)
     }
@@ -212,26 +219,28 @@ final class GameStore: ObservableObject {
 
     private func readValue<T>(default defaultValue: T, _ block: (Database) throws -> T) -> T {
         guard let dbQueue else {
-            reportError("Couldn't read the game database: it isn't open.")
+            reportError(Self.openFailedMessage)
             return defaultValue
         }
         do {
             return try dbQueue.read(block)
         } catch {
-            reportError("Couldn't read the game database: \(error.localizedDescription)")
+            NSLog("GameStore: read failed: %@", String(describing: error))
+            reportError(Self.readFailedMessage)
             return defaultValue
         }
     }
 
     private func writeValue<T>(default defaultValue: T, _ block: (Database) throws -> T) -> T {
         guard let dbQueue else {
-            reportError("Couldn't save to the game database: it isn't open.")
+            reportError(Self.openFailedMessage)
             return defaultValue
         }
         do {
             return try dbQueue.write(block)
         } catch {
-            reportError("Couldn't save to the game database: \(error.localizedDescription)")
+            NSLog("GameStore: write failed: %@", String(describing: error))
+            reportError(Self.saveFailedMessage)
             return defaultValue
         }
     }
