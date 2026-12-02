@@ -6,7 +6,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUNDLE="com.kevinmok.jyutkeep"
-SIM_NAME="${SIM_NAME:-iPhone 17 Pro Max}"
+SIM_NAME="${SIM_NAME:-JyutKeep 17 Pro Max}"
 OUT="$ROOT/harness/out"
 FLOWS="$ROOT/harness/flows"
 DERIVED="$ROOT/build/harness-derived"
