@@ -1,0 +1,17 @@
+# Every tab opens without a crash.
+appId: com.kevinmok.jyutkeep
+---
+- launchApp:
+    clearState: true
+    arguments:
+      harnessProxy: "http://127.0.0.1:3796/translate"
+      harnessPremium: "entitled"
+      hasOnboarded: "YES"
+- tapOn: "Climb"
+- takeScreenshot: smoke-tab-climb
+- tapOn: "Deck"
+- takeScreenshot: smoke-tab-deck
+- tapOn: "Shop"
+- takeScreenshot: smoke-tab-shop
+- tapOn: "Settings"
+- takeScreenshot: smoke-tab-settings

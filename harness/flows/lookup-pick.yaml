@@ -1,0 +1,18 @@
+# A subscriber looks up "eat": the fake proxy returns 食 and the gold Pick pins above the list.
+appId: com.kevinmok.jyutkeep
+---
+- launchApp:
+    clearState: true
+    arguments:
+      harnessProxy: "http://127.0.0.1:3796/translate"
+      harnessPremium: "entitled"
+      hasOnboarded: "YES"
+- tapOn:
+    id: "lookup.query"
+- inputText: "eat"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Pick"
+    timeout: 8000
+- assertVisible: "食"
+- takeScreenshot: smoke-lookup-pick

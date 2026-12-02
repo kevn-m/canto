@@ -1,0 +1,17 @@
+# A free user still gets the offline list; no Pick request is made without a subscription.
+appId: com.kevinmok.jyutkeep
+---
+- launchApp:
+    clearState: true
+    arguments:
+      harnessProxy: "http://127.0.0.1:3796/translate"
+      harnessPremium: "none"
+      hasOnboarded: "YES"
+- tapOn:
+    id: "lookup.query"
+- inputText: "eat"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "食"
+    timeout: 8000
+- takeScreenshot: smoke-lookup-free

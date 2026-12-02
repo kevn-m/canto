@@ -2476,6 +2476,7 @@
 		F4BFCFB0C99F8398C653136A /* antiseptic.png in Resources */ = {isa = PBXBuildFile; fileRef = 942B2F8D1ED5C98B7F2E8A54 /* antiseptic.png */; };
 		F4CD7D07BE90B49688F0CED9 /* hippie.png in Resources */ = {isa = PBXBuildFile; fileRef = 5D71E807A753D5E22F99BAD8 /* hippie.png */; };
 		F4FC21E8ADD0BF74124EA02F /* poster.png in Resources */ = {isa = PBXBuildFile; fileRef = EEF1A49D5B9822F2DCCC2D6B /* poster.png */; };
+		F531D71D585C933214EB6EEF /* HarnessOverrides.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF7E7A3E35A9302A63E3BCCA /* HarnessOverrides.swift */; };
 		F557050358F66642D799A60F /* pansy.png in Resources */ = {isa = PBXBuildFile; fileRef = 79EE80F7EA691909FE6CB07E /* pansy.png */; };
 		F55DD384384FF6336BC27461 /* grindstone.png in Resources */ = {isa = PBXBuildFile; fileRef = 2388AE7E12B839DB6F9EBE01 /* grindstone.png */; };
 		F5B811A8C97911547205C41D /* cornucopia.png in Resources */ = {isa = PBXBuildFile; fileRef = C835C48760BA298D796C7D96 /* cornucopia.png */; };
@@ -4530,6 +4531,7 @@
 		BF52130815ED423A04614680 /* headdress.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = headdress.png; sourceTree = "<group>"; };
 		BF6FF22D07D57BE2BAE3C6D3 /* linguist.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = linguist.png; sourceTree = "<group>"; };
 		BF76913324F8EE8CAF21815B /* puck.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = puck.png; sourceTree = "<group>"; };
+		BF7E7A3E35A9302A63E3BCCA /* HarnessOverrides.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HarnessOverrides.swift; sourceTree = "<group>"; };
 		BFA4B96D1D44E2B169F9B6B3 /* paratrooper.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = paratrooper.png; sourceTree = "<group>"; };
 		BFAD378AA8017972F2545EF5 /* fluid.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = fluid.png; sourceTree = "<group>"; };
 		BFD12FE2310FD371FDDC82D9 /* trapeze.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = trapeze.png; sourceTree = "<group>"; };
@@ -5279,6 +5281,7 @@
 				8FFF6A536B8C68E3E471385C /* GameSnapshot.swift */,
 				E2FC8597638058702A4FE8A4 /* GameStore.swift */,
 				36EC8E88B78C2903ADD93953 /* GearCatalog.swift */,
+				BF7E7A3E35A9302A63E3BCCA /* HarnessOverrides.swift */,
 				DAD660C94DB4289000A31974 /* LogStore.swift */,
 				A85E642516637BD56891895E /* OnlineTranslator.swift */,
 				184D92C27024467041A58274 /* Pick.swift */,
@@ -10548,6 +10551,7 @@
 				4A40B5CAFD04906EBDA1CFB3 /* GameStore.swift in Sources */,
 				8BC37475838F379DF077CB66 /* GameTheme.swift in Sources */,
 				3AA9E65928C4B0819F57A1AC /* GearCatalog.swift in Sources */,
+				F531D71D585C933214EB6EEF /* HarnessOverrides.swift in Sources */,
 				51B13498CA1FDB56F73AD239 /* LogStore.swift in Sources */,
 				774EE0FF1C839F9ED2629C8D /* LookupResultRowView.swift in Sources */,
 				27996708F75D18F86A38682B /* LookupView.swift in Sources */,

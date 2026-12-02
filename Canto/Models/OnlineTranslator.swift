@@ -31,6 +31,13 @@ struct OnlineTranslator {
         proxyURL: URL = Self.proxyURL
     ) {
         self.session = session
+        #if DEBUG
+        if let harnessURL = HarnessOverrides.proxyURL {
+            self.proxyURL = harnessURL
+            apiKey = nil
+            return
+        }
+        #endif
         self.proxyURL = proxyURL
         #if DEBUG
         if let url = bundle.url(forResource: "secrets", withExtension: "json"),

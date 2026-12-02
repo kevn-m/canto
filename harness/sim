@@ -1,0 +1,278 @@
+#!/bin/bash
+# Drive JyutKeep on a local simulator so an agent can test a build unsupervised.
+# The Pick always goes to harness/fake-proxy.mjs, never Google or the live Worker.
+# Run with no args for usage. Ported from ~/code/claude-usage/ios/harness/sim.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+BUNDLE="com.kevinmok.jyutkeep"
+SIM_NAME="${SIM_NAME:-iPhone 17 Pro Max}"
+OUT="$ROOT/harness/out"
+FLOWS="$ROOT/harness/flows"
+DERIVED="$ROOT/build/harness-derived"
+APP="$DERIVED/Build/Products/Debug-iphonesimulator/Canto.app"
+PROXY_PORT="${FAKE_PROXY_PORT:-3796}"
+PROXY_URL="http://127.0.0.1:$PROXY_PORT/translate"
+FLOW="$OUT/flow.yaml"
+PATH="$HOME/.maestro/bin:$PATH"
+
+mkdir -p "$OUT"
+die() { echo "✗ $*" >&2; exit 1; }
+
+# " (" after the name so "iPhone 17 Pro" never matches "iPhone 17 Pro Max".
+UDID="${SIM_UDID:-}"
+need_udid() {
+    [[ -n "$UDID" ]] || UDID="$(xcrun simctl list devices available 2>/dev/null | grep -F "$SIM_NAME (" \
+        | grep -oE '[A-F0-9]{8}-[A-F0-9-]{27}' | head -1)"
+    [[ -n "$UDID" ]] || die "no simulator named \"$SIM_NAME\". Run: xcrun simctl list devices"
+}
+sim() { xcrun simctl "$@"; }
+booted() { sim list devices booted 2>/dev/null | grep -q "$UDID"; }
+need_device() { need_udid; booted || die "$SIM_NAME is not booted. Run: harness/sim up"; }
+need_maestro() { command -v maestro >/dev/null || die "maestro missing. Run: curl -Ls 'https://get.maestro.mobile.dev' | bash"; }
+
+run_flow() {
+    need_maestro
+    printf 'appId: %s\n---\n%s\n' "$BUNDLE" "$1" >"$FLOW"
+    maestro --device "$UDID" test "$FLOW" >"$OUT/maestro.log" 2>&1 || { tail -15 "$OUT/maestro.log" >&2; return 1; }
+}
+
+cmd_up() {
+    need_udid
+    if booted; then echo "✓ already booted ($SIM_NAME)"; return 0; fi
+    sim boot "$UDID"
+    sim bootstatus "$UDID" -b >/dev/null 2>&1 || true
+    echo "✓ booted $SIM_NAME ($UDID)"
+}
+
+cmd_down() { need_udid; booted || { echo "✓ not running"; return; }; sim shutdown "$UDID"; echo "✓ stopped"; }
+
+cmd_build() {
+    need_udid
+    (cd "$ROOT" && xcodegen generate) >"$OUT/gen.log" 2>&1 || { cat "$OUT/gen.log" >&2; die "xcodegen failed"; }
+    (cd "$ROOT" && xcodebuild -scheme Canto -destination "id=$UDID" -derivedDataPath "$DERIVED" build) \
+        >"$OUT/build.log" 2>&1 \
+        || { grep -E "error:" "$OUT/build.log" | sort -u | head -20 >&2; die "build failed, see $OUT/build.log"; }
+    echo "✓ built $APP"
+}
+
+cmd_install() {
+    need_device
+    [[ -d "$APP" ]] || die "no app at $APP. Run: harness/sim build"
+    sim install "$UDID" "$APP"
+    echo "✓ installed $BUNDLE"
+}
+
+# Uninstall wipes the app's container: log.sqlite, game.sqlite and UserDefaults all go.
+cmd_reset() {
+    need_device
+    sim terminate "$UDID" "$BUNDLE" 2>/dev/null || true
+    sim uninstall "$UDID" "$BUNDLE" 2>/dev/null || true
+    cmd_install
+}
+
+app_pid() { sim spawn "$UDID" launchctl list 2>/dev/null | awk -v b="$BUNDLE" '$3 ~ "UIKitApplication:" b "\\[" && $1 > 0 {print $1; exit}' | grep . ; }
+
+cmd_launch() {
+    need_device
+    local premium="entitled" onboarded=YES appearance=light extra=()
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --free) premium=none ;;
+            --onboarding) onboarded=NO ;;
+            --dark) appearance=dark ;;
+            --seed) extra+=(--screenshot-seed) ;;
+            *) die "unknown launch flag: $1" ;;
+        esac
+        shift
+    done
+    sim terminate "$UDID" "$BUNDLE" 2>/dev/null || true
+    sim ui "$UDID" appearance "$appearance"
+    # Backgrounded: `simctl launch` can hang before returning, so poll for the process instead.
+    sim launch "$UDID" "$BUNDLE" -harnessProxy "$PROXY_URL" -harnessPremium "$premium" \
+        -hasOnboarded "$onboarded" ${extra[@]+"${extra[@]}"} >/dev/null 2>&1 </dev/null &
+    local waited=0
+    until app_pid >/dev/null; do
+        (( waited += 1 )); (( waited < 30 )) || die "app did not start in 30s"
+        sleep 1
+    done
+    echo "✓ launched (pid $(app_pid), premium=$premium, onboarded=$onboarded)"
+}
+
+cmd_shot() {
+    need_device
+    local f="$OUT/${1:-shot-$(date +%H%M%S)}.png"
+    sim io "$UDID" screenshot "$f" >/dev/null 2>&1
+    echo "$f"
+}
+
+# Prints "text|label|x|y|identifier" per visible labelled node, from Maestro's hierarchy.
+dump_nodes() {
+    need_maestro
+    maestro --device "$UDID" hierarchy 2>/dev/null | sed -n '/^{/,$p' >"$OUT/ui.json"
+    python3 - "$OUT/ui.json" <<'PY'
+import json, re, sys
+def walk(n):
+    a = n.get("attributes", {})
+    t, d = (a.get("text", "") or "").strip(), (a.get("accessibilityText", "") or "").strip()
+    i = (a.get("resource-id", "") or "").strip()
+    b = re.findall(r"-?\d+", a.get("bounds", "") or "")
+    if (t or d or i) and len(b) == 4:
+        x1, y1, x2, y2 = map(int, b)
+        print(f"{t}|{d}|{(x1 + x2) // 2}|{(y1 + y2) // 2}|{i}")
+    for c in n.get("children", []) or []:
+        walk(c)
+walk(json.load(open(sys.argv[1])))
+PY
+}
+
+cmd_tree() {
+    need_device
+    dump_nodes | awk -F'|' '{ printf "%-40s %-30s %-28s (%s,%s)\n", ($1 == "" ? "-" : $1), ($2 == "" ? "" : "label=" $2), ($5 == "" ? "" : "id=" $5), $3, $4 }'
+}
+
+# Exact text, then exact label, then exact identifier, then a case-insensitive substring.
+cmd_tap() {
+    need_device
+    local want="${1:-}"; [[ -n "$want" ]] || die "usage: sim tap \"<text or label>\""
+    local nodes matches
+    nodes=$(dump_nodes)
+    matches=$(awk -F'|' -v w="$want" '$1 == w' <<<"$nodes")
+    [[ -z "$matches" ]] && matches=$(awk -F'|' -v w="$want" '$2 == w' <<<"$nodes")
+    [[ -z "$matches" ]] && matches=$(awk -F'|' -v w="$want" '$5 == w' <<<"$nodes")
+    [[ -z "$matches" ]] && matches=$(awk -F'|' -v w="$(tr '[:upper:]' '[:lower:]' <<<"$want")" \
+        'index(tolower($1), w) || index(tolower($2), w) || index(tolower($5), w)' <<<"$nodes")
+    local count; count=$(grep -c . <<<"$matches" || true)
+    [[ "$count" -eq 0 ]] && die "no node matches \"$want\". Run: harness/sim tree"
+    [[ "$count" -gt 1 ]] && { echo "$matches" >&2; die "$count nodes match \"$want\"; be more specific"; }
+    local x y; x=$(cut -d'|' -f3 <<<"$matches"); y=$(cut -d'|' -f4 <<<"$matches")
+    run_flow "- tapOn:
+    point: \"$x,$y\"" || die "tap failed"
+    echo "✓ tapped \"$want\" at $x,$y"
+}
+
+cmd_type() {
+    need_device
+    run_flow "- inputText: \"${1:?usage: sim type \"<text>\"}\"" || die "type failed"
+    echo "✓ typed"
+}
+
+cmd_swipe() {
+    need_device
+    local dir; dir=$(tr '[:lower:]' '[:upper:]' <<<"${1:-}")
+    case "$dir" in LEFT|RIGHT|UP|DOWN) ;; *) die "usage: sim swipe left|right|up|down" ;; esac
+    run_flow "- swipe:
+    direction: $dir" || die "swipe failed"
+    echo "✓ swiped $dir"
+}
+
+cmd_logs() {
+    need_device
+    local start; start=$(date -v-10M "+%Y-%m-%d %H:%M:%S")
+    sim spawn "$UDID" log show --start "$start" --style compact --predicate 'process == "Canto"' 2>/dev/null \
+        | grep -v "^Filtering\|^Timestamp" | tail -200 || true
+}
+
+# ---- fake proxy ---------------------------------------------------------------------------------
+
+proxy_pid() {
+    local p; p=$(cat "$OUT/proxy.pid" 2>/dev/null) || return 1
+    ps -p "$p" -o command= 2>/dev/null | grep -q "fake-proxy.mjs" && echo "$p"
+}
+
+cmd_proxy() {
+    case "${1:-}" in
+        start)
+            cmd_proxy stop >/dev/null
+            ! curl -s -o /dev/null "http://127.0.0.1:$PROXY_PORT/" 2>/dev/null || die "port $PROXY_PORT is in use; stop that process first"
+            : >"$OUT/proxy-requests.log"
+            FAKE_PROXY_PORT="$PROXY_PORT" FAKE_PROXY_LOG="$OUT/proxy-requests.log" \
+                nohup node "$ROOT/harness/fake-proxy.mjs" >"$OUT/proxy.log" 2>&1 </dev/null &
+            local pid=$!; echo "$pid" >"$OUT/proxy.pid"; disown
+            local waited=0
+            until curl -s -o /dev/null "http://127.0.0.1:$PROXY_PORT/" 2>/dev/null; do
+                kill -0 "$pid" 2>/dev/null || { cat "$OUT/proxy.log" >&2; die "fake proxy exited"; }
+                (( waited += 1 )); (( waited < 50 )) || die "fake proxy did not start"
+                sleep 0.2
+            done
+            echo "✓ fake proxy on $PROXY_URL" ;;
+        stop)
+            local p; p=$(proxy_pid) || { echo "✓ fake proxy not running"; return 0; }
+            kill "$p" 2>/dev/null || true; rm -f "$OUT/proxy.pid"
+            echo "✓ fake proxy stopped" ;;
+        log) cat "$OUT/proxy-requests.log" 2>/dev/null || true ;;
+        *) die "usage: sim proxy start|stop|log" ;;
+    esac
+}
+
+# ---- flows --------------------------------------------------------------------------------------
+
+# Runs one flow file from harness/flows/. Screenshots land in harness/out/.
+cmd_flow() {
+    need_device; need_maestro
+    local f="$FLOWS/${1:?usage: sim flow <name>}.yaml"
+    [[ -f "$f" ]] || die "no flow $f"
+    (cd "$OUT" && maestro --device "$UDID" test "$f") >"$OUT/flow-$1.log" 2>&1 \
+        || { tail -20 "$OUT/flow-$1.log" >&2; return 1; }
+    echo "✓ flow $1"
+}
+
+# The full unattended pass: build, fresh install, every flow. Exit code is the verdict;
+# the screenshots are for a human or agent to judge against the screen rules in CLAUDE.md.
+cmd_smoke() {
+    local skip_build=0; [[ "${1:-}" == "--no-build" ]] && skip_build=1
+    cmd_up
+    (( skip_build )) || cmd_build
+    cmd_proxy start
+    trap 'cmd_proxy stop >/dev/null' EXIT
+    rm -f "$OUT"/smoke-*.png
+    local failed=() f name
+    for f in "$FLOWS"/*.yaml; do
+        name=$(basename "$f" .yaml)
+        cmd_reset >/dev/null
+        cmd_flow "$name" || failed+=("$name")
+    done
+    echo
+    echo "SCREENSHOTS: $OUT/smoke-*.png"
+    ls "$OUT"/smoke-*.png 2>/dev/null | sed 's/^/  /'
+    [[ ${#failed[@]} -eq 0 ]] || die "failed flows: ${failed[*]} (logs: $OUT/flow-<name>.log)"
+    echo "✓ smoke passed ($(ls "$FLOWS"/*.yaml | wc -l | tr -d ' ') flows)"
+}
+
+usage() {
+    cat <<EOF
+harness/sim — drive JyutKeep on the "$SIM_NAME" simulator
+
+  up | down                 boot or stop the simulator
+  build                     xcodegen, then a Debug build into build/harness-derived
+  install | reset           install the build; reset also wipes all app data first
+  launch [--free] [--onboarding] [--dark] [--seed]
+                            default: subscribed (fake), onboarding skipped, light mode
+  proxy start|stop|log      the fake translate proxy (port $PROXY_PORT)
+  shot [name]               screenshot to harness/out/<name>.png; prints the path
+  tree                      on-screen labels and their centres
+  tap "<text>" | type "<text>" | swipe left|right|up|down
+  logs                      the app's log, last 10 minutes
+  flow <name>               run harness/flows/<name>.yaml
+  smoke [--no-build]        build, then every flow on a fresh install; exit 1 on any failure
+EOF
+}
+
+case "${1:-}" in
+    up) cmd_up ;;
+    down) cmd_down ;;
+    build) cmd_build ;;
+    install) need_device; cmd_install ;;
+    reset) cmd_reset ;;
+    launch) shift; cmd_launch "$@" ;;
+    proxy) shift; cmd_proxy "$@" ;;
+    shot) need_udid; cmd_shot "${2:-}" ;;
+    tree) cmd_tree ;;
+    tap) cmd_tap "${2:-}" ;;
+    type) need_device; cmd_type "${2:-}" ;;
+    swipe) cmd_swipe "${2:-}" ;;
+    logs) cmd_logs ;;
+    flow) cmd_flow "${2:-}" ;;
+    smoke) shift; cmd_smoke "$@" ;;
+    *) usage ;;
+esac

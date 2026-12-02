@@ -37,6 +37,19 @@ enum PremiumAccessState: Equatable {
         let gen = prepareGeneration
         accessState = .loading
         transactionJWS = nil
+        #if DEBUG
+        switch HarnessOverrides.premium {
+        case "entitled":
+            transactionJWS = HarnessOverrides.fakeJWS
+            accessState = .entitled
+            return
+        case "none":
+            accessState = .notSubscribed(trialEligible: true)
+            return
+        default:
+            break
+        }
+        #endif
         startUpdatesTaskIfNeeded()
 
         // Entitlements first: they're cached on-device and work offline. A

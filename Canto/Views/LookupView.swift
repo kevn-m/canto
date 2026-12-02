@@ -472,6 +472,7 @@ struct LookupContentView: View {
                 prompt: Text("Type an English word").foregroundStyle(GameTheme.navy.opacity(0.45))
             )
             .textFieldStyle(GameTextFieldStyle())
+            .accessibilityIdentifier("lookup.query")
             .focused(queryFieldFocused)
             .onSubmit(onSubmit)
             .overlay(alignment: .trailing) {

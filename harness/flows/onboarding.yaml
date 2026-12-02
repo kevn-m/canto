@@ -1,0 +1,13 @@
+# A fresh install shows the intro.
+appId: com.kevinmok.jyutkeep
+---
+- launchApp:
+    clearState: true
+    arguments:
+      harnessProxy: "http://127.0.0.1:3796/translate"
+      harnessPremium: "none"
+      hasOnboarded: "NO"
+- assertVisible: "JyutKeep"
+- takeScreenshot: smoke-onboarding-1
+- tapOn: "Next"
+- takeScreenshot: smoke-onboarding-2
