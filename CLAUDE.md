@@ -9,6 +9,11 @@ request per lookup, and only when `Canto/Resources/secrets.json` holds an API ke
 — without it (or without a network) the app is fully offline (see "The one
 network call" below).
 
+## What's next
+
+Read `/Users/kevinmok/code/claude-docs/canto/ROADMAP.md` before you pick up work.
+It is the one ordered list of what ships next ("Now" section first).
+
 ## Commands
 
 ```bash
@@ -43,133 +48,23 @@ and a Shop purchase.
 
 After any change you build, run `harness/sim smoke`, then Read every PNG under
 `SCREENSHOTS:` and judge it against the standing screen rules (Design work,
-below). A green exit only means each flow's steps and asserts ran. For one-off
-poking: `harness/sim proxy start`, `launch [--free] [--onboarding] [--seed]`,
-`tree`, `tap "<label>"`, `type`, `shot`, `logs`. Run `harness/sim` alone for the full list.
+below). A green exit only means each flow's steps and asserts ran. To write a
+flow or poke the app by hand, use the `sim-harness` skill.
 
-- The Pick never leaves the Mac. `harness/fake-proxy.mjs` (port 3796) stands in for
-  `proxy/`, with the same status codes. `zzquota`, `zzdown`, `zzforbidden` and `zzhang`
-  force each failure. Add words to its `WORDS` table as flows need them.
-- Debug-only launch args in `Canto/Models/HarnessOverrides.swift`: `-harnessProxy`
-  (loopback only), `-harnessPremium entitled|none`, which skips StoreKit, and
-  `-harnessQuickClimb YES`, which gives every floor of a new climb 1 HP.
-  `-hasOnboarded YES|NO` is plain `@AppStorage`. In Maestro YAML, quote it (`"YES"`);
-  a bare `true` is not read.
-- New flow: add `harness/flows/<name>.yaml` with `clearState: true` and a
-  `takeScreenshot: smoke-<name>`. Tap the search field by `id: "lookup.query"`
-  (the placeholder isn't in the tree). Battle taps use `battle.hand.card` and
-  `battle.card.face`. The hand stays in the tree under an open card, so gate
-  the hand tap on `notVisible: "Hit"`. Never use `waitForAnimationToEnd` in a
-  battle: the screen never stops animating, so each wait runs to its timeout.
-- Maestro lives in `~/.maestro/bin`. Never run two `smoke` runs at once. They share the simulator and port 3796.
+Maestro lives in `~/.maestro/bin`. Never run two `smoke` runs at once. They share the simulator and port 3796.
 
-## Build to a physical iPhone (CLI, no Xcode GUI)
+## Shipping a build and store screenshots
 
-```bash
-scripts/deploy_device.sh          # auto-picks the one connected iPhone
-scripts/deploy_device.sh <udid>   # or target a specific device
-```
-
-Builds, signs (team baked into `project.yml`), installs, and launches. **Not
-remote-over-internet** — the script fails loud unless the phone is reachable (USB,
-or wireless debugging on the *same Wi-Fi*), UNLOCKED and awake, and the developer
-profile trusted once (Settings → General → VPN & Device Management). iOS rejects
-installs to a locked phone; no flag bypasses that.
-
-Free/personal signing expires after 7 days — re-run to reinstall. Mic, TTS, and
-the launch intent are device-only, unverifiable on the simulator. Kevin's iPhone
-14 Pro Max has no Action Button (15 Pro+ only) — trigger `StartListeningIntent`
-via Back Tap, Siri, or the Shortcuts app.
-
-## Send a build to a phone that's off the network (TestFlight)
-
-`deploy_device.sh` only works when the phone is on the Mac's Wi-Fi. To get a
-build to a phone that's out with you, upload to TestFlight instead:
-
-```bash
-scripts/upload_testflight.sh
-```
-
-Archives, exports, and uploads (auto-bumps the build number). Send-and-wait, not
-instant: Apple processes it (minutes), then it shows in the TestFlight app to
-install. Needs one-time setup — an App Store Connect API key, an app record, and
-`scripts/testflight.env` (gitignored) — all documented in the script's header.
-
-## App Store screenshots (capture + upload, all CLI)
-
-```bash
-scripts/store_screenshots.sh          # capture 6.9" PNGs into build/screenshots/
-python3 scripts/caption_screenshots.py          # overlay story captions → build/screenshots-captioned/
-python3 scripts/upload_screenshots.py --audit   # read-only: what ASC holds now
-python3 scripts/upload_screenshots.py --dir build/screenshots-captioned   # replace the ASC 6.9" set
-```
-
-The capture script resets the app on the iPhone 17 Pro Max simulator (fresh
-onboarding + starter pack), pins the status bar to 9:41, drives the
-`CantoScreenshots` UI test (its own target/scheme — the normal test run never
-touches it), extracts named PNGs from the xcresult, and hard-fails any PNG
-that isn't an accepted 6.9" size (1320×2868 / 1290×2796 / 1260×2736). The
-number prefix on each file (`01-lookup.png`…) is the store order. An EXIT
-trap cleans up after itself on every path: status bar restored, the sim shut
-down again (only if the script booted it), hardware-keyboard pref restored.
-
-Two Debug-only launch args in `CantoApp.swift` feed the capture:
-`--screenshot-seed` (CantoBux + knight gear so Shop isn't $0) and
-`--screenshot-strike` (mounts the pinned flame-strike battle fixture for the
-`02-battle` shot). The caption script draws each caption (its `CAPTIONS`
-dict) in Silkscreen on a navy backdrop and keeps the exact 1320×2868 size —
-a re-shoot never loses captions, and the live set is the captioned one.
-
-**Review loop is mandatory before upload** (same rule as sprites, ADR 0026:
-generated art ships only after eyes on it): run the script, Read every PNG
-under `SCREENSHOT_DIR:`, judge against the standing screen rules (no emoji,
-sprites over labels, nothing half-loaded, keyboard not covering results), fix
-and re-run until they pass, and get Kevin's OK — the upload replaces the live
-set. Upload goes under display type `APP_IPHONE_67` (that enum covers 6.7"
-AND 6.9" — fastlane's mapping, not a typo), auths via `testflight.env`, and
-polls until Apple accepts each asset. A Debug capture bundles secrets.json,
-so the Lookup shot shows the gold Pick — decide whether that belongs in store
-shots before uploading.
+- Phone install (`scripts/deploy_device.sh`) and TestFlight (`scripts/upload_testflight.sh`): use the `ship-build` skill.
+- App Store screenshots: use the `store-screenshots` skill. Never upload before you Read every PNG and get Kevin's OK. The upload replaces the live set.
 
 ## Layout
 
-- `Canto/Models/` — `Sense`, `Pick`, `DictionaryStore` (read-only lookups), `LogStore` (writes the log), `OnlineTranslator` (the app's one network call, Cloud Translation v2)
-- `Canto/Speech/` — `SpeechListener` (speech-to-text), `CantoneseSpeaker` (text-to-speech)
-- `Canto/Intents/` — `StartListeningIntent`, the Action Button entry point
-- `Canto/Views/` — SwiftUI screens
 - `Canto/Resources/dict.sqlite` — the bundled read-only dictionary (built, committed)
 - `Canto/Resources/secrets.json` — the Google Translate key `{"translateApiKey": "..."}`,
   gitignored and optional. Absent = the Pick is off and the app is fully offline.
   Copy the committed `secrets.json.example` and paste a Cloud Translation v2 key.
-- `Canto/Resources/Sprites/` — bundled 64px chibi sprites, generated in
-  `art/reference-sheet/` (see its CLAUDE.md). New batches: copy the PNGs here,
-  run `xcodegen generate`. `SpriteArtTests` fails if a bundled sprite goes missing.
-  Avatars and gear ride the same pipeline: they're full-canvas layers drawn
-  against the shared `RIG` zones in `sprites.js`, and `render.js` also writes
-  `composite-*` preview PNGs (avatar + gear stacked in z-order, defined in
-  `SPRITES.COMPOSITES`) so a misaligned layer shows on the sheet before the app
-  runs — previews are never bundled. Run `node art/reference-sheet/render.js`
-  from the repo root (from inside the folder the path doubles and it exits 1);
-  it rewrites every PNG in the folder, so check `git status` after a change to
-  anything shared. `SpriteArtTests` iterates `AvatarCatalog` and every
-  `GearCatalog` id, so a missing layer PNG fails the build. Kevin's eye on an
-  upscaled contact sheet — and then the device — is the approval gate (ADR 0026:
-  the sheet alone has lied before).
-- `Canto/Resources/SFX/` — chiptune WAVs generated by `art/sfx/generate_sfx.py`
-  (stdlib Python). New sounds: add to the script, run it, copy the WAV here,
-  add an `SFXPlayer.Effect` case, `xcodegen generate`. `SFXTests` iterates
-  every case, so a missing or undecodable WAV fails the build.
-- `Canto/Resources/Fonts/` — Silkscreen-Bold (Google Fonts, OFL, license alongside),
-  the pixel face on `TavernSignHeader` (the hanging wooden sign that replaced the
-  plain navigation titles on Deck/Shop/Settings). Registered via `UIAppFonts` in
-  `project.yml`; `DesignSnapshotTests.test_tavernSignHeadersRender` asserts the
-  font actually loads, because `.custom` falls back to system silently.
-- `Canto/Resources/Assets.xcassets/` — the app icon (pal-dragonling + speech
-  bubble on plum), rendered by `art/app-icon/render_icon.js` straight into the
-  appiconset as an opaque 1024px PNG. To change colourway or mascot: edit
-  `CHOSEN` in that script, re-run it (any cwd), check the `preview-*.png`s it
-  writes next to itself. The 64px composition blits the mascot from the sprite
-  recipes, so a sprite change flows into the icon on re-render.
+- Art and sound (sprites, avatars/gear, SFX, the Silkscreen font, the app icon): use the `art-assets` skill. Kevin's eye on an upscaled contact sheet, then the device, is the approval gate (ADR 0026).
 - `scripts/build_dict.py` — builds `dict.sqlite` from `data/`
 - `scripts/spike_translate.py` — the Slice 0 gate: checks the Translate API answers the
   burned words as well as the Translate UI (stdlib; reads `TRANSLATE_API_KEY`, else `secrets.json`)
@@ -280,5 +175,3 @@ more" (`browseSenses`) reveals the full ranked list.
 - **Lookup** — one attempt to translate a word. A Lookup with no results is a **Miss**.
 - **Sense** — one Cantonese meaning: traditional characters, jyutping, English gloss.
 - **Jyutping** — the romanisation of Cantonese pronunciation (e.g. `sik6` for 食).
-- **Pick** — Google's suggested characters for a lookup, pinned above the offline list with our jyutping and gloss. **Unmapped** if those characters aren't in the dictionary.
-- **Keep** — the one explicit action that records a Sense or Pick to history and the Deck; tapping a row alone only plays audio.
