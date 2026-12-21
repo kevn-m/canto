@@ -21,10 +21,10 @@ It is the one ordered list of what ships next ("Now" section first).
 xcodegen generate
 
 # Build (headless, simulator)
-xcodebuild -scheme Canto -destination 'platform=iOS Simulator,name=iPhone 17' build
+xcodebuild -scheme Canto -destination 'platform=iOS Simulator,name=iPhone 18 Pro Max' build
 
 # Run the unit tests
-xcodebuild -scheme Canto -destination 'platform=iOS Simulator,name=iPhone 17' test
+xcodebuild -scheme Canto -destination 'platform=iOS Simulator,name=iPhone 18 Pro Max' test
 
 # Rebuild the bundled dictionary from data/ (only swaps in if all assertions pass)
 python3 scripts/build_dict.py
@@ -90,7 +90,7 @@ Maestro lives in `~/.maestro/bin`. Never run two `smoke` runs at once. They shar
 ImageRenderer — no simulator navigation, no seeded database. The loop:
 
 1. Change a view. Run
-   `xcodebuild -scheme Canto -destination 'platform=iOS Simulator,name=iPhone 17' test -only-testing:CantoTests/DesignSnapshotTests`
+   `xcodebuild -scheme Canto -destination 'platform=iOS Simulator,name=iPhone 18 Pro Max' test -only-testing:CantoTests/DesignSnapshotTests`
 2. Grep the output for `SNAPSHOT_DIR:` and open/Read the PNGs there.
 3. Critique, edit, re-render. Add a snapshot test for any new screen.
 

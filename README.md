@@ -38,7 +38,7 @@ device — the simulator can't test them.
 Run the tests headlessly:
 
 ```bash
-xcodebuild -scheme Canto -destination 'platform=iOS Simulator,name=iPhone 17' test
+xcodebuild -scheme Canto -destination 'platform=iOS Simulator,name=iPhone 18 Pro Max' test
 ```
 
 ## The dictionary
