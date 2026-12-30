@@ -5,6 +5,15 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [
     {
+      name: "stub-cloudflare-workers",
+      enforce: "pre",
+      resolveId: (id) => (id === "cloudflare:workers" ? "\0cloudflare-workers" : null),
+      load: (id) =>
+        id === "\0cloudflare-workers"
+          ? "export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }"
+          : null,
+    },
+    {
       name: "cer-as-arraybuffer",
       load(id) {
         if (!id.endsWith(".cer")) return null;

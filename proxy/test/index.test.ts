@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   callGoogle,
@@ -7,8 +8,69 @@ import {
   type Deps,
   type Env,
 } from "../src/index";
+import { DailyUsage } from "../src/usage";
+import { deleteExpired } from "../src/words";
+
+// Real DailyUsage objects over an in-memory store, one per name.
+function fakeDailyUsage() {
+  const objects = new Map<string, DailyUsage>();
+  const alarms: number[] = [];
+  return {
+    alarms,
+    names: () => [...objects.keys()],
+    idFromName: (name: string) => name,
+    get(id: unknown) {
+      const name = id as string;
+      if (!objects.has(name)) {
+        const data = new Map<string, unknown>();
+        const storage = {
+          kv: {
+            get: <T>(key: string) => data.get(key) as T | undefined,
+            put: (key: string, value: unknown) => void data.set(key, value),
+          },
+          setAlarm: async (time: number) => void alarms.push(time),
+          deleteAll: async () => data.clear(),
+        };
+        objects.set(name, new DailyUsage({ storage }, {}));
+      }
+      return objects.get(name)!;
+    },
+  };
+}
+
+// D1's interface over a real in-memory SQLite with the real migration.
+function fakeWords() {
+  // Vite can't resolve "node:sqlite" as an import.
+  const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(readFileSync(new URL("../migrations/0001_words.sql", import.meta.url), "utf8"));
+  const statement = (sql: string, values: any[] = []): D1PreparedStatement => ({
+    bind: (...bound) => statement(sql, bound),
+    first: async <T>() => (sqlite.prepare(sql).get(...values) ?? null) as T | null,
+    run: async () => sqlite.prepare(sql).run(...values),
+  });
+  return {
+    prepare: (sql: string) => statement(sql),
+    batch: (statements: D1PreparedStatement[]) => Promise.all(statements.map((s) => s.run())),
+    rows: (sql: string) => sqlite.prepare(sql).all().map((row) => ({ ...row })),
+  };
+}
+
+const brokenWords: D1Database = {
+  prepare: () => {
+    throw new Error("database down");
+  },
+  batch: async () => {
+    throw new Error("database down");
+  },
+};
 
 const env: Env = {
+  get WORDS() {
+    return fakeWords();
+  },
+  BURST_LIMITER: { limit: async () => ({ success: true }) },
+  DAILY_USAGE: { idFromName: (name) => name, get: () => ({ reserve: async () => true }) },
   TRANSLATE_API_KEY: "test-key",
   BUNDLE_ID: "com.kevinmok.jyutkeep",
   PRODUCT_ID: "com.kevinmok.jyutkeep.pick.monthly",
@@ -21,6 +83,8 @@ function entitled(overrides: Partial<DecodedEntitlement> = {}): DecodedEntitleme
   return {
     productId: env.PRODUCT_ID,
     expiresDate: NOW + 86_400_000,
+    originalTransactionId: "2000000000000001",
+    environment: "Production",
     ...overrides,
   };
 }
@@ -30,6 +94,7 @@ function deps(overrides: Partial<Deps> = {}): Deps {
     verifyTransaction: async () => entitled(),
     translate: async () => "食",
     now: () => NOW,
+    afterResponse: () => {},
     ...overrides,
   };
 }
@@ -117,6 +182,7 @@ describe("entitlement", () => {
     ["expired", entitled({ expiresDate: NOW - 1 })],
     ["missing expiry", entitled({ expiresDate: undefined })],
     ["revoked", entitled({ revocationDate: NOW - 1000 })],
+    ["missing subscriber id", entitled({ originalTransactionId: undefined })],
   ];
 
   for (const [name, decoded] of notEntitled) {
@@ -143,6 +209,227 @@ describe("entitlement", () => {
       }),
     );
     await expectError(response, 502, "translation_unavailable");
+  });
+});
+
+describe("usage limits", () => {
+  const SIXTY = "a ".repeat(29) + "aa";
+
+  function send(
+    limited: Env,
+    { q = SIXTY, now = NOW, ...entitlement }: { q?: string; now?: number } & Partial<DecodedEntitlement> = {},
+    translate: Deps["translate"] = async () => "食",
+  ) {
+    return handleRequest(
+      post({ q, jws: "sig" }),
+      limited,
+      deps({
+        verifyTransaction: async () => entitled({ expiresDate: NOW * 2, ...entitlement }),
+        translate,
+        now: () => now,
+      }),
+    );
+  }
+
+  function withUsage() {
+    const usage = fakeDailyUsage();
+    return { usage, limited: { ...env, DAILY_USAGE: usage } };
+  }
+
+  it("allows exactly 5,000 characters a day, then logs and returns 429 without calling Google", async () => {
+    const { limited } = withUsage();
+    for (let i = 0; i < 83; i++) expect((await send(limited)).status).toBe(200);
+    expect((await send(limited, { q: "a ".repeat(9) + "aa" })).status).toBe(200);
+    const log = vi.spyOn(console, "log");
+    const translate = vi.fn();
+    await expectError(await send(limited, { q: "a" }, translate), 429, "quota_exceeded");
+    expect(translate).not.toHaveBeenCalled();
+    expect(log.mock.calls).toEqual([["translate_proxy_subscriber_daily_limit"]]);
+    log.mockRestore();
+  });
+
+  it("one subscriber's limit does not affect another", async () => {
+    const { limited } = withUsage();
+    for (let i = 0; i < 84; i++) await send(limited);
+    expect((await send(limited)).status).toBe(429);
+    expect((await send(limited, { originalTransactionId: "other" })).status).toBe(200);
+  });
+
+  it("starts again the next UTC day, even if the cleanup alarm is late", async () => {
+    const { limited } = withUsage();
+    for (let i = 0; i < 84; i++) await send(limited);
+    expect((await send(limited, { now: NOW + 86_400_000 })).status).toBe(200);
+  });
+
+  it("schedules one cleanup at the next UTC midnight and it erases the count", async () => {
+    const { usage, limited } = withUsage();
+    await send(limited);
+    await send(limited);
+    expect(usage.alarms).toEqual([Date.UTC(2027, 0, 16)]);
+    const object = usage.get(usage.names()[0]);
+    expect(await object.reserve(1_000, 1_000, NOW)).toBe(false);
+    await object.alarm();
+    expect(await object.reserve(1_000, 1_000, NOW)).toBe(true);
+  });
+
+  it("sandbox purchases share 4,000 characters and never touch production", async () => {
+    const { limited } = withUsage();
+    const statuses: number[] = [];
+    for (let i = 0; i < 67; i++) {
+      const response = await send(limited, {
+        environment: "Sandbox",
+        originalTransactionId: `sandbox-${Math.floor(i / 10)}`,
+      });
+      statuses.push(response.status);
+    }
+    expect(statuses.filter((status) => status === 200)).toHaveLength(66);
+    expect(statuses[66]).toBe(429);
+    expect((await send(limited)).status).toBe(200);
+  });
+
+  it("stores a hash, never Apple's id", async () => {
+    const { usage, limited } = withUsage();
+    await send(limited);
+    expect(usage.names()).toEqual([expect.stringMatching(/^[0-9a-f]{64}$/)]);
+  });
+
+  it("a burst is 503 so the app offers Retry, and costs no daily characters", async () => {
+    const { usage, limited } = withUsage();
+    const translate = vi.fn();
+    const response = await send(
+      { ...limited, BURST_LIMITER: { limit: async () => ({ success: false }) } },
+      {},
+      translate,
+    );
+    await expectError(response, 503, "rate_limited");
+    expect(translate).not.toHaveBeenCalled();
+    expect(usage.names()).toEqual([]);
+  });
+
+  it("still translates when both limiters are broken", async () => {
+    const broken = async () => {
+      throw new Error("limiter down");
+    };
+    const response = await send({
+      ...env,
+      BURST_LIMITER: { limit: broken },
+      DAILY_USAGE: { idFromName: (name) => name, get: () => ({ reserve: broken }) },
+    });
+    expect(response.status).toBe(200);
+  });
+});
+
+describe("stored words", () => {
+  async function look(
+    words: D1Database,
+    q: string,
+    { now = NOW, translate = vi.fn(async () => "食"), ...entitlement }: {
+      now?: number;
+      translate?: Deps["translate"];
+    } & Partial<DecodedEntitlement> = {},
+    overrides: Partial<Env> = {},
+  ) {
+    const pending: Promise<unknown>[] = [];
+    const response = await handleRequest(
+      post({ q, jws: "sig" }),
+      { ...env, ...overrides, WORDS: words },
+      deps({
+        verifyTransaction: async () => entitled({ expiresDate: NOW * 2, ...entitlement }),
+        translate,
+        now: () => now,
+        afterResponse: (work) => void pending.push(work),
+      }),
+    );
+    await Promise.all(pending);
+    return { response, translate };
+  }
+
+  it("answers a repeat from the database, free of the daily limit, and counts both", async () => {
+    const words = fakeWords();
+    await look(words, "eat");
+    const full = { idFromName: (name: string) => name, get: () => ({ reserve: async () => false }) };
+    const { response, translate } = await look(
+      words,
+      "eat",
+      { originalTransactionId: "other" },
+      { DAILY_USAGE: full },
+    );
+    expect(await response.json()).toEqual({ characters: "食" });
+    expect(translate).not.toHaveBeenCalled();
+    expect(words.rows("SELECT * FROM word_counts")).toEqual([
+      { word: "eat", month: "2027-01", sandbox: 0, lookups: 2 },
+    ]);
+  });
+
+  it("caches Polish and polish apart but counts them together", async () => {
+    const words = fakeWords();
+    await look(words, "Polish");
+    const { translate } = await look(words, "polish");
+    expect(translate).toHaveBeenCalled();
+    expect(words.rows("SELECT word, lookups FROM word_counts")).toEqual([
+      { word: "polish", lookups: 2 },
+    ]);
+  });
+
+  it("counts sandbox lookups separately", async () => {
+    const words = fakeWords();
+    await look(words, "eat");
+    await look(words, "eat", { environment: "Sandbox" });
+    expect(words.rows("SELECT sandbox, lookups FROM word_counts ORDER BY sandbox")).toEqual([
+      { sandbox: 0, lookups: 1 },
+      { sandbox: 1, lookups: 1 },
+    ]);
+  });
+
+  for (const q of ["call Jane Smith", "0412345678", "jane@example.com", "abc123"]) {
+    it(`never stores "${q}"`, async () => {
+      const words = fakeWords();
+      expect((await look(words, q)).response.status).toBe(200);
+      expect(words.rows("SELECT * FROM translations")).toEqual([]);
+      expect(words.rows("SELECT * FROM word_counts")).toEqual([]);
+    });
+  }
+
+  it("stores nothing when Google fails", async () => {
+    const words = fakeWords();
+    const translate = async () => {
+      throw new Error("google down");
+    };
+    await look(words, "eat", { translate });
+    expect(words.rows("SELECT * FROM translations")).toEqual([]);
+    expect(words.rows("SELECT * FROM word_counts")).toEqual([]);
+  });
+
+  it("still translates when the database is down or hangs", async () => {
+    expect((await look(brokenWords, "eat")).response.status).toBe(200);
+    const working = fakeWords();
+    const hanging: D1Database = {
+      batch: working.batch,
+      prepare: (sql) =>
+        sql.startsWith("SELECT")
+          ? { ...working.prepare(sql), bind: () => ({ ...working.prepare(sql), first: () => new Promise(() => {}) }) }
+          : working.prepare(sql),
+    };
+    expect((await look(hanging, "eat")).response.status).toBe(200);
+  });
+
+  it("asks Google again after 30 days", async () => {
+    const words = fakeWords();
+    await look(words, "eat");
+    const { translate } = await look(words, "eat", { now: NOW + 30 * 86_400_000 });
+    expect(translate).toHaveBeenCalled();
+  });
+
+  it("the daily job deletes answers after 30 days and counts after a year", async () => {
+    const words = fakeWords();
+    await look(words, "eat");
+    await deleteExpired(words, NOW + 29 * 86_400_000);
+    expect(words.rows("SELECT * FROM translations")).toHaveLength(1);
+    await deleteExpired(words, NOW + 30 * 86_400_000);
+    expect(words.rows("SELECT * FROM translations")).toEqual([]);
+    expect(words.rows("SELECT * FROM word_counts")).toHaveLength(1);
+    await deleteExpired(words, NOW + 400 * 86_400_000);
+    expect(words.rows("SELECT * FROM word_counts")).toEqual([]);
   });
 });
 

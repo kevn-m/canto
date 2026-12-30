@@ -2,7 +2,7 @@
   "name": "jyutkeep-translate-proxy",
   "private": true,
   "version": "1.0.0",
-  "description": "Stateless Cloudflare Worker: verifies an Apple subscription JWS, forwards one word to Google Translate (ADR 0019).",
+  "description": "Cloudflare Worker: verifies an Apple subscription JWS, forwards one word to Google Translate (ADRs 0019, 0040, 0041).",
   "type": "module",
   "scripts": {
     "test": "vitest run",

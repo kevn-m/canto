@@ -9,6 +9,32 @@
     "BUNDLE_ID": "com.kevinmok.jyutkeep",
     "PRODUCT_ID": "com.kevinmok.jyutkeep.pick.monthly",
     "APP_APPLE_ID": "6792898946"
-  }
+  },
+  // Invocation logs stay off because they can include the caller's IP address.
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false }
+  },
+  // Per-subscriber brake on scripts. namespace_id must be unique in the account.
+  "ratelimits": [
+    {
+      "name": "BURST_LIMITER",
+      "namespace_id": "6792",
+      "simple": { "limit": 30, "period": 60 }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "DAILY_USAGE", "class_name": "DailyUsage" }]
+  },
+  "d1_databases": [
+    {
+      "binding": "WORDS",
+      "database_name": "jyutkeep-words",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Daily: delete expired translations and old word counts.
+  "triggers": { "crons": ["17 3 * * *"] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DailyUsage"] }],
   // secret (never in this file): TRANSLATE_API_KEY via `wrangler secret put`
 }

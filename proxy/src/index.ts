@@ -1,10 +1,20 @@
-// Stateless translate proxy (ADR 0019, tech-plan "API Endpoint").
+// Translate proxy (ADRs 0019, 0040 and 0041, tech-plan "API Endpoint").
 // Verifies an Apple subscription JWS with Apple's own library, then forwards
-// one word to Google Translate. Stores nothing, logs status classes only.
+// one word to Google Translate. Logs status classes only.
 import { Buffer } from "node:buffer";
 // Raw DER bytes via the wrangler "Data" rule.
 import rootG2 from "../certs/AppleRootCA-G2.cer";
 import rootG3 from "../certs/AppleRootCA-G3.cer";
+import type { DailyUsage } from "./usage";
+import {
+  cachedTranslation,
+  countLookup,
+  deleteExpired,
+  isStorable,
+  saveTranslation,
+} from "./words";
+
+export { DailyUsage } from "./usage";
 
 // Apple's library (via jsrsasign) generates random values at module load,
 // which Workers forbids in global scope — so it loads lazily inside the
@@ -27,12 +37,22 @@ export interface Env {
   BUNDLE_ID: string;
   PRODUCT_ID: string;
   APP_APPLE_ID: string;
+  BURST_LIMITER: {
+    limit(options: { key: string }): Promise<{ success: boolean }>;
+  };
+  WORDS: D1Database;
+  DAILY_USAGE: {
+    idFromName(name: string): unknown;
+    get(id: unknown): Pick<DailyUsage, "reserve">;
+  };
 }
 
 export interface DecodedEntitlement {
   productId?: string;
   expiresDate?: number;
   revocationDate?: number;
+  originalTransactionId?: string;
+  environment?: string;
 }
 
 // Injection seams for tests; the default export wires the real ones.
@@ -40,9 +60,14 @@ export interface Deps {
   verifyTransaction: (env: Env, jws: string) => Promise<DecodedEntitlement>;
   translate: (env: Env, query: string) => Promise<string>;
   now: () => number;
+  afterResponse: (work: Promise<unknown>) => void;
 }
 
 const MAX_BODY_BYTES = 16_384;
+
+const SUBSCRIBER_DAILY_CHARACTERS = 5_000;
+// Shared by every sandbox purchase (TestFlight, App Review), which cost nothing.
+const SANDBOX_DAILY_CHARACTERS = 4_000;
 
 class HttpError extends Error {
   constructor(
@@ -72,8 +97,11 @@ export async function handleRequest(
 ): Promise<Response> {
   try {
     const { query, jws } = await parseBody(request);
-    await verifyEntitlement(env, deps, jws);
-    const characters = await deps.translate(env, query);
+    const subscriber = await verifyEntitlement(env, deps, jws);
+    await enforceBurstLimit(env, subscriber);
+    const characters = isStorable(query)
+      ? await translateWord(env, deps, subscriber, query)
+      : await translateWithinDailyLimit(env, deps, subscriber, query);
     return json(200, { characters });
   } catch (error) {
     if (error instanceof HttpError) {
@@ -82,6 +110,32 @@ export async function handleRequest(
     console.log("translate_proxy_unexpected_error");
     return json(502, { error: "translation_unavailable" });
   }
+}
+
+async function translateWord(
+  env: Env,
+  deps: Deps,
+  subscriber: Subscriber,
+  word: string,
+): Promise<string> {
+  const now = deps.now();
+  let characters = await cachedTranslation(env.WORDS, word, now);
+  if (characters === undefined) {
+    characters = await translateWithinDailyLimit(env, deps, subscriber, word);
+    deps.afterResponse(saveTranslation(env.WORDS, word, characters, now));
+  }
+  deps.afterResponse(countLookup(env.WORDS, word, subscriber.sandbox, now));
+  return characters;
+}
+
+async function translateWithinDailyLimit(
+  env: Env,
+  deps: Deps,
+  subscriber: Subscriber,
+  query: string,
+): Promise<string> {
+  await enforceDailyLimit(env, deps.now(), subscriber, [...query].length);
+  return deps.translate(env, query);
 }
 
 async function parseBody(
@@ -112,11 +166,16 @@ async function parseBody(
   return { query, jws };
 }
 
+interface Subscriber {
+  key: string;
+  sandbox: boolean;
+}
+
 async function verifyEntitlement(
   env: Env,
   deps: Deps,
   jws: string,
-): Promise<void> {
+): Promise<Subscriber> {
   let decoded: DecodedEntitlement;
   try {
     decoded = await deps.verifyTransaction(env, jws);
@@ -137,6 +196,66 @@ async function verifyEntitlement(
   if (decoded.revocationDate !== undefined) {
     throw new HttpError(403, "not_entitled");
   }
+  if (!decoded.originalTransactionId) {
+    throw new HttpError(403, "not_entitled");
+  }
+  return {
+    key: await hashSubscriber(env, decoded.originalTransactionId),
+    sandbox: decoded.environment !== "Production",
+  };
+}
+
+async function enforceBurstLimit(env: Env, { key }: Subscriber): Promise<void> {
+  // 503, not 429: the app shows every 429 as "unavailable today" with no Retry.
+  const withinBurst = await allowOnError(
+    async () => (await env.BURST_LIMITER.limit({ key })).success,
+  );
+  if (!withinBurst) throw new HttpError(503, "rate_limited");
+}
+
+async function enforceDailyLimit(
+  env: Env,
+  now: number,
+  { key, sandbox }: Subscriber,
+  characters: number,
+): Promise<void> {
+  const reserve = (name: string, limit: number) =>
+    allowOnError(() =>
+      env.DAILY_USAGE.get(env.DAILY_USAGE.idFromName(name)).reserve(characters, limit, now),
+    );
+  if (!(await reserve(key, SUBSCRIBER_DAILY_CHARACTERS))) {
+    console.log("translate_proxy_subscriber_daily_limit");
+    throw new HttpError(429, "quota_exceeded");
+  }
+  if (sandbox && !(await reserve("sandbox", SANDBOX_DAILY_CHARACTERS))) {
+    console.log("translate_proxy_sandbox_daily_limit");
+    throw new HttpError(429, "quota_exceeded");
+  }
+}
+
+// A broken limiter must not block paying subscribers. Google's cap still holds.
+async function allowOnError(check: () => Promise<boolean>): Promise<boolean> {
+  try {
+    return await check();
+  } catch {
+    console.log("translate_proxy_limiter_error");
+    return true;
+  }
+}
+
+// Keyed with the Google secret because Apple's ids are short enough to guess
+// from a plain hash. Rotating the secret only restarts the day's counts.
+async function hashSubscriber(env: Env, id: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(env.TRANSLATE_API_KEY),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const digest = await crypto.subtle.sign("HMAC", key, encoder.encode(id));
+  return Buffer.from(digest).toString("hex");
 }
 
 // --- Real dependencies ---
@@ -229,14 +348,24 @@ export async function callGoogle(env: Env, query: string): Promise<string> {
   return trimmed;
 }
 
-const realDeps: Deps = {
+const realDeps: Omit<Deps, "afterResponse"> = {
   verifyTransaction: verifyWithApple,
   translate: callGoogle,
   now: () => Date.now(),
 };
 
 export default {
-  fetch(request: Request, env: Env): Promise<Response> {
-    return handleRequest(request, env, realDeps);
+  fetch(
+    request: Request,
+    env: Env,
+    ctx: { waitUntil(work: Promise<unknown>): void },
+  ): Promise<Response> {
+    return handleRequest(request, env, {
+      ...realDeps,
+      afterResponse: (work) => ctx.waitUntil(work),
+    });
+  },
+  scheduled(_event: unknown, env: Env): Promise<void> {
+    return deleteExpired(env.WORDS, Date.now());
   },
 };
